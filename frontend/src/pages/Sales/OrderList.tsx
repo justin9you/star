@@ -7,8 +7,6 @@ import { salesApi } from '../../services/salesApi'
 import type { SalesOrder, SalesOrderItem } from '../../types/sales'
 import PaymentModal from './components/PaymentModal'
 import { MAX_LEN } from '../../constants/formLimits'
-// 派工单暂时隐藏（仅需销售功能），代码保留
-// import DispatchPrintModal from './components/DispatchPrintModal'
 
 const PAYMENT_STATUS_MAP: Record<string, { color: string; text: string }> = {
   '未付款': { color: 'red', text: '未付款' },
@@ -85,9 +83,6 @@ export default function OrderList() {
   const [paymentModalOpen, setPaymentModalOpen] = useState(false)
   const [paymentOrderId, setPaymentOrderId] = useState<number | null>(null)
   const [paymentFinalAmount, setPaymentFinalAmount] = useState(0)
-  // 派工单暂时隐藏（仅需销售功能），代码保留
-  // const [dispatchModalOpen, setDispatchModalOpen] = useState(false)
-  // const [dispatchOrder, setDispatchOrder] = useState<SalesOrder | null>(null)
 
   useEffect(() => {
     loadOrders()
@@ -183,19 +178,6 @@ export default function OrderList() {
     message.success('收款成功')
     loadOrders()
   }
-
-  // 派工单暂时隐藏（仅需销售功能），代码保留
-  // const openDispatchModal = async (order: SalesOrder) => {
-  //   try {
-  //     const res = await salesApi.getOrder(order.id)
-  //     if (res.data) {
-  //       setDispatchOrder(res.data as SalesOrder)
-  //       setDispatchModalOpen(true)
-  //     }
-  //   } catch {
-  //     message.error('获取订单详情失败')
-  //   }
-  // }
 
   const confirmPrint = (orderId: number) => {
     handlePrint(orderId)
@@ -419,10 +401,6 @@ export default function OrderList() {
           {(record.payment_status === '未付款' || record.payment_status === '部分付款') && record.status === '有效' && (
             <Button type="link" size="small" onClick={() => confirmMarkPaid(record.id, record.final_amount)}>收款</Button>
           )}
-          {/* 派工单暂时隐藏（仅需销售功能），代码保留
-          {record.status === '有效' && (
-            <Button type="link" size="small" icon={<ToolOutlined />} onClick={() => openDispatchModal(record)}>派工</Button>
-          )} */}
           {record.status === '有效' && (
             <Button type="link" size="small" danger onClick={() => confirmCancel(record.id)}>作废</Button>
           )}
@@ -605,18 +583,6 @@ export default function OrderList() {
         onSuccess={handlePaymentSuccess}
         onCancel={() => setPaymentModalOpen(false)}
       />
-
-      {/* 派工单暂时隐藏（仅需销售功能），代码保留
-      <DispatchPrintModal
-        open={dispatchModalOpen}
-        orderNo={dispatchOrder?.order_no || ''}
-        customerName={dispatchOrder?.customer_name}
-        customerPhone={dispatchOrder?.customer_phone}
-        customerAddress={dispatchOrder?.customer_address}
-        paymentStatus={dispatchOrder?.payment_status}
-        items={dispatchOrder?.items || []}
-        onCancel={() => setDispatchModalOpen(false)}
-      /> */}
     </Card>
   )
 }

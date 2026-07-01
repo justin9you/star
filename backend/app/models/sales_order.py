@@ -59,7 +59,6 @@ class SalesOrder(Base):
     old_appliances = relationship("OldAppliance", back_populates="sales_order")
     stock_ledgers = relationship("StockLedger", back_populates="order", cascade="all, delete-orphan")
     payments = relationship("OrderPayment", back_populates="order", cascade="all, delete-orphan")
-    dispatch_orders = relationship("DispatchOrder", back_populates="sales_order")
 
 
 class OrderPayment(Base):

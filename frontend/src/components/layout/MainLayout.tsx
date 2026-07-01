@@ -44,8 +44,6 @@ const menuItems = [
     children: [
       { key: '/sales/customers', label: '客户管理' },
       { key: '/sales/orders', label: '订单列表' },
-      // 派工单暂时隐藏（仅需销售功能），代码保留，恢复时取消注释即可
-      // { key: '/sales/dispatch', label: '派工单' },
     ],
   },
   {

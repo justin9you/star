@@ -44,8 +44,7 @@ def init_db():
         old_appliance,
         operation_log,
         purchase_order,
-        stock_ledger,
-        dispatch_order
+        stock_ledger
     )
     from app.models.user import User
     from app.services.auth import get_password_hash
