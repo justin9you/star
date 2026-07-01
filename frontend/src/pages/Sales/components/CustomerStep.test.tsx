@@ -59,7 +59,8 @@ describe('CustomerStep', () => {
       />
     )
 
-    expect(screen.getByText('选择客户')).toBeInTheDocument()
+    // 未选客户时展示空状态提示，确认选择客户卡片已渲染
+    expect(screen.getByText('请先搜索选择客户，或点击「新增客户」')).toBeInTheDocument()
     // Ant Design Select renders placeholder in a span, not as input placeholder
     expect(screen.getByText('搜索客户姓名或电话')).toBeInTheDocument()
   })
