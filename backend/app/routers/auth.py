@@ -5,12 +5,14 @@ from datetime import timedelta
 import json
 
 from app.database import get_db
-from app.schemas.common import Token, ResponseModel
+from app.schemas.common import Token, ResponseModel, ChangePasswordRequest
 from app.config import settings
 from app.services.auth import (
     authenticate_user,
     create_access_token,
     get_current_user,
+    verify_password,
+    get_password_hash,
     oauth2_scheme
 )
 from app.models.user import User
@@ -52,6 +54,31 @@ async def logout(
     """用户登出"""
     log_operation(db, current_user.id, "登出", f"用户 {current_user.username} 登出")
     return ResponseModel(message="登出成功")
+
+
+@router.post("/change-password", response_model=ResponseModel)
+async def change_password(
+    payload: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """修改当前登录用户的密码"""
+    if not verify_password(payload.old_password, current_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="原密码不正确"
+        )
+    if payload.new_password == payload.old_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="新密码不能与原密码相同"
+        )
+
+    current_user.hashed_password = get_password_hash(payload.new_password)
+    db.commit()
+
+    log_operation(db, current_user.id, "修改密码", f"用户 {current_user.username} 修改密码")
+    return ResponseModel(message="密码修改成功")
 
 
 @router.get("/me")

@@ -3,6 +3,7 @@ import { Card, Tabs, Descriptions, Button, Modal, Form, Input, message, Space, D
 import { KeyOutlined, DatabaseOutlined, DownloadOutlined, ReloadOutlined, DeleteOutlined, CloudUploadOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../stores/authStore'
+import { authApi } from '../services/authApi'
 import { backupApi, type BackupItem } from '../services/backupApi'
 
 const fmtSize = (n: number) =>
@@ -44,19 +45,27 @@ export default function Settings() {
   }
 
   const handleChangePassword = async () => {
+    let values: { oldPassword: string; newPassword: string; confirmPassword: string }
     try {
-      const values = await passwordForm.validateFields()
-      if (values.newPassword !== values.confirmPassword) {
-        message.error('两次密码不一致')
-        return
-      }
-      setPasswordLoading(true)
-      // TODO: 调用修改密码 API
+      values = await passwordForm.validateFields()
+    } catch {
+      // 表单校验未通过，antd 已在字段下方给出提示
+      return
+    }
+    if (values.newPassword !== values.confirmPassword) {
+      message.error('两次密码不一致')
+      return
+    }
+    setPasswordLoading(true)
+    try {
+      await authApi.changePassword(values.oldPassword, values.newPassword)
       message.success('密码修改成功，请重新登录')
       setPasswordModalOpen(false)
+      passwordForm.resetFields()
       logout()
+      navigate('/login')
     } catch {
-      message.error('操作失败')
+      // 失败原因（如“原密码不正确”）已由 api 拦截器统一提示
     } finally {
       setPasswordLoading(false)
     }

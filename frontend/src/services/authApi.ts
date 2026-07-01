@@ -35,5 +35,12 @@ export const authApi = {
 
   getCurrentUser: async (): Promise<UserInfo> => {
     return request.get<UserInfo>('/auth/me')
+  },
+
+  changePassword: async (oldPassword: string, newPassword: string): Promise<ApiResponse> => {
+    return request.post('/auth/change-password', {
+      old_password: oldPassword,
+      new_password: newPassword,
+    })
   }
 }
