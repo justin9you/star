@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '../../../test/utils'
+import { render, screen } from '../../../utils'
 import userEvent from '@testing-library/user-event'
-import { CustomerStep } from './CustomerStep'
-import type { SalesOrderState } from '../types'
+import { CustomerStep } from '../../../../src/pages/Sales/components/CustomerStep'
+import type { SalesOrderState } from '../../../../src/pages/Sales/types'
 
 // Mock APIs
-vi.mock('../../../services/salesApi', () => ({
+vi.mock('../../../../src/services/salesApi', () => ({
   salesApi: {
     getCustomers: vi.fn().mockResolvedValue({
       items: [

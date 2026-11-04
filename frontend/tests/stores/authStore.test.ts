@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { useAuthStore } from '../stores/authStore'
+import { useAuthStore } from '../../src/stores/authStore'
 
 // Mock localStorage
 const localStorageMock = {

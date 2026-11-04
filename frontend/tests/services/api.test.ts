@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { request } from '../services/api'
+import { request } from '../../src/services/api'
 
 // Mock axios
 vi.mock('axios', () => {

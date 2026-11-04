@@ -1,0 +1,102 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, waitFor } from '../utils'
+import userEvent from '@testing-library/user-event'
+import { message } from 'antd'
+import Settings from '../../src/pages/Settings'
+import { authApi } from '../../src/services/authApi'
+
+const mockNavigate = vi.fn()
+vi.mock('react-router-dom', async () => {
+  const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
+  return { ...actual, useNavigate: () => mockNavigate }
+})
+
+const mockLogout = vi.fn()
+vi.mock('../../src/stores/authStore', () => ({
+  useAuthStore: () => ({ logout: mockLogout }),
+}))
+
+vi.mock('../../src/services/authApi', () => ({
+  authApi: {
+    changePassword: vi.fn(),
+  },
+}))
+
+vi.mock('../../src/services/backupApi', () => ({
+  backupApi: {
+    list: vi.fn().mockResolvedValue({ success: true, data: [] }),
+    create: vi.fn(),
+    restore: vi.fn(),
+    remove: vi.fn(),
+    download: vi.fn(),
+  },
+}))
+
+vi.mock('antd', async () => {
+  const actual = await vi.importActual<typeof import('antd')>('antd')
+  return {
+    ...actual,
+    message: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
+  }
+})
+
+async function openChangePasswordModal() {
+  const user = userEvent.setup()
+  render(<Settings />)
+  await user.click(screen.getByRole('button', { name: /修改密码/ }))
+  return user
+}
+
+describe('Settings - 修改密码', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('两次新密码不一致时提示错误，且不调用接口', async () => {
+    const user = await openChangePasswordModal()
+
+    await user.type(screen.getByPlaceholderText('请输入原密码'), 'oldPass123')
+    await user.type(screen.getByPlaceholderText('请输入新密码'), 'newPass456')
+    await user.type(screen.getByPlaceholderText('请再次输入新密码'), 'differentPass789')
+    await user.click(screen.getByRole('button', { name: /确\s*定/ }))
+
+    await waitFor(() => {
+      expect(message.error).toHaveBeenCalledWith('两次密码不一致')
+    })
+    expect(authApi.changePassword).not.toHaveBeenCalled()
+    expect(mockLogout).not.toHaveBeenCalled()
+  })
+
+  it('修改成功后提示、登出并跳转到登录页', async () => {
+    vi.mocked(authApi.changePassword).mockResolvedValue({ success: true, message: '密码修改成功' })
+    const user = await openChangePasswordModal()
+
+    await user.type(screen.getByPlaceholderText('请输入原密码'), 'oldPass123')
+    await user.type(screen.getByPlaceholderText('请输入新密码'), 'newPass456')
+    await user.type(screen.getByPlaceholderText('请再次输入新密码'), 'newPass456')
+    await user.click(screen.getByRole('button', { name: /确\s*定/ }))
+
+    await waitFor(() => {
+      expect(authApi.changePassword).toHaveBeenCalledWith('oldPass123', 'newPass456')
+    })
+    expect(message.success).toHaveBeenCalledWith('密码修改成功，请重新登录')
+    expect(mockLogout).toHaveBeenCalled()
+    expect(mockNavigate).toHaveBeenCalledWith('/login')
+  })
+
+  it('后端拒绝修改时不登出、不跳转（错误提示由拦截器统一处理）', async () => {
+    vi.mocked(authApi.changePassword).mockRejectedValue(new Error('原密码不正确'))
+    const user = await openChangePasswordModal()
+
+    await user.type(screen.getByPlaceholderText('请输入原密码'), 'wrongOldPass')
+    await user.type(screen.getByPlaceholderText('请输入新密码'), 'newPass456')
+    await user.type(screen.getByPlaceholderText('请再次输入新密码'), 'newPass456')
+    await user.click(screen.getByRole('button', { name: /确\s*定/ }))
+
+    await waitFor(() => {
+      expect(authApi.changePassword).toHaveBeenCalled()
+    })
+    expect(mockLogout).not.toHaveBeenCalled()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+})
