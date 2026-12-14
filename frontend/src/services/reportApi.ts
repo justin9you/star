@@ -1,6 +1,30 @@
 import { request } from './api'
 import type { ApiResponse } from '../types/common'
 
+/** 利润统计，字段名与后端 GET /report/profit 一致；gross_margin 为百分数（0–100） */
+export interface ProfitStats {
+  revenue: number
+  cost: number
+  gross_profit: number
+  gross_margin: number
+}
+
+const toNumber = (v: unknown): number => {
+  const n = typeof v === 'number' ? v : Number(v)
+  return Number.isFinite(n) ? n : 0
+}
+
+/** 后端 Decimal 会序列化成字符串（如 "1500.00"），这里统一转成数字，缺失或非法值按 0 处理 */
+export function parseProfitStats(raw: unknown): ProfitStats {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  return {
+    revenue: toNumber(r.revenue),
+    cost: toNumber(r.cost),
+    gross_profit: toNumber(r.gross_profit),
+    gross_margin: toNumber(r.gross_margin),
+  }
+}
+
 export const reportApi = {
   getDailySales: async (date?: string): Promise<ApiResponse> => {
     const params = date ? `?target_date=${date}` : ''

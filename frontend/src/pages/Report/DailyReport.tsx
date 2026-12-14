@@ -5,7 +5,7 @@ import {
   RiseOutlined, PayCircleOutlined, GiftOutlined,
 } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
-import { reportApi } from '../../services/reportApi'
+import { reportApi, parseProfitStats, type ProfitStats } from '../../services/reportApi'
 import { usePrivacyStore } from '../../stores/privacyStore'
 import { KpiCard } from '../../components/KpiCard'
 import EChart from '../../components/charts/EChart'
@@ -20,13 +20,6 @@ interface DailySales {
   total_amount: number
   subsidy_amount: number
   paid_amount: number
-}
-
-interface ProfitStats {
-  total_revenue: number
-  total_cost: number
-  gross_profit: number
-  profit_margin: number
 }
 
 interface TopProduct {
@@ -69,7 +62,7 @@ export default function DailyReport() {
       ])
 
       if (salesRes.data) setDailySales(salesRes.data as DailySales)
-      if (profitRes.data) setProfitStats(profitRes.data as ProfitStats)
+      if (profitRes.data) setProfitStats(parseProfitStats(profitRes.data))
     } catch {
       message.error('加载数据失败')
     }
@@ -107,8 +100,8 @@ export default function DailyReport() {
 
   // 利润对比柱状图
   const profitOption = useMemo(() => {
-    const revenue = profitStats?.total_revenue || 0
-    const cost = profitStats?.total_cost || 0
+    const revenue = profitStats?.revenue || 0
+    const cost = profitStats?.cost || 0
     const profit = profitStats?.gross_profit || 0
     return {
       grid: { left: 12, right: 16, top: 36, bottom: 8, containLabel: true },
@@ -149,7 +142,7 @@ export default function DailyReport() {
 
   // 毛利率仪表盘
   const gaugeOption = useMemo(() => {
-    const margin = profitStats?.profit_margin || 0
+    const margin = profitStats?.gross_margin || 0
     return {
       series: [
         {
