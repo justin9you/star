@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { Card, Table, Button, Input, InputNumber, Space, Select, AutoComplete, Tag, Divider, message, Row, Col, Statistic } from 'antd'
+import type { RefSelectProps } from 'antd'
 import { DeleteOutlined, ScanOutlined, SearchOutlined } from '@ant-design/icons'
 import { purchaseApi } from '../../services/purchaseApi'
 import { inventoryApi } from '../../services/inventoryApi'
@@ -32,7 +33,7 @@ export default function PurchaseOrder() {
   const [supplierPhone, setSupplierPhone] = useState('')
   const [remark, setRemark] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const inputRef = useRef<any>(null)
+  const inputRef = useRef<RefSelectProps>(null)
   const { isPrivacyMode } = usePrivacyStore()
 
   useEffect(() => {

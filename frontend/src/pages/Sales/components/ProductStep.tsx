@@ -1,5 +1,6 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { Table, Button, Input, InputNumber, Modal, Form, Row, Col, Divider, Alert, message, AutoComplete, Select } from 'antd'
+import type { RefSelectProps } from 'antd'
 import { SwapOutlined, ScanOutlined, DeleteOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons'
 import { inventoryApi } from '../../../services/inventoryApi'
 import { usePrivacyStore } from '../../../stores/privacyStore'
@@ -23,7 +24,7 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
   const [inputValue, setInputValue] = useState('')
   const [noStockWarning, setNoStockWarning] = useState<string | null>(null)
   const [searchLoading, setSearchLoading] = useState(false)
-  const inputRef = useRef<any>(null)
+  const inputRef = useRef<RefSelectProps>(null)
   const { isPrivacyMode } = usePrivacyStore()
 
   // 旧电器弹窗
@@ -247,7 +248,7 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
   ]
 
   // 自动完成选项
-  const options = state.products.map(p => ({
+  const options: { value: number | 'add_new'; label: ReactNode }[] = state.products.map(p => ({
     value: p.id,
     label: (
       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -260,7 +261,7 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
   // 无结果时添加选项
   if (inputValue.trim() && state.products.length === 0 && !searchLoading) {
     options.push({
-      value: 'add_new' as any,
+      value: 'add_new',
       label: (
         <Button type="link" icon={<PlusOutlined />} style={{ padding: 0 }}>
           添加新商品 "{inputValue}"
