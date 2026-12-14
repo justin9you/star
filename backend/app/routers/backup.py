@@ -50,7 +50,7 @@ async def restore_backup(
     try:
         if not filename:
             backups = backup_service.list_backups()
-            if backup_id and backup_id <= len(backups):
+            if backup_id is not None and 1 <= backup_id <= len(backups):
                 filename = backups[backup_id - 1]["filename"]
             else:
                 raise HTTPException(status_code=400, detail="请指定备份文件名")
@@ -66,15 +66,15 @@ async def upload_backup(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user)
 ):
-    from pathlib import Path
-    backup_dir = Path(backup_service.get_backup_dir())
-    file_path = backup_dir / file.filename
+    try:
+        file_path = backup_service.resolve_backup_path(file.filename)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
-    with open(file_path, "wb") as f:
-        content = await file.read()
-        f.write(content)
+    content = await file.read()
+    file_path.write_bytes(content)
 
-    return ResponseModel(data={"filename": file.filename, "size": len(content)}, message="备份上传成功")
+    return ResponseModel(data={"filename": file_path.name, "size": len(content)}, message="备份上传成功")
 
 
 @router.delete("/{backup_id}", response_model=ResponseModel)

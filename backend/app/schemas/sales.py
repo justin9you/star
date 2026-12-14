@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional, List
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from decimal import Decimal
 
 
@@ -48,8 +48,8 @@ class CustomerResponse(BaseModel):
 # Sales Order Item schemas
 class SalesOrderItemCreate(BaseModel):
     product_id: int
-    quantity: int
-    unit_price: Decimal
+    quantity: int = Field(gt=0, description="数量，必须为正整数")
+    unit_price: Decimal = Field(ge=0, description="成交单价，不能为负（0 元表示赠送）")
 
 
 class SalesOrderItemResponse(BaseModel):
@@ -71,7 +71,7 @@ class OldApplianceCreate(BaseModel):
     category: str
     brand: Optional[str] = None
     condition: str = "旧"
-    recycle_price: Decimal = Decimal("0")
+    recycle_price: Decimal = Field(Decimal("0"), ge=0)
     warehouse_id: Optional[int] = None
     remark: Optional[str] = None
 
@@ -92,25 +92,25 @@ class OldApplianceResponse(BaseModel):
 # Sales Order schemas
 class SalesOrderCreate(BaseModel):
     customer_id: int
-    items: List[SalesOrderItemCreate]
-    discount_amount: Optional[Decimal] = Decimal("0")
-    subsidy_amount: Optional[Decimal] = Decimal("0")
+    items: List[SalesOrderItemCreate] = Field(min_length=1)
+    discount_amount: Optional[Decimal] = Field(Decimal("0"), ge=0)
+    subsidy_amount: Optional[Decimal] = Field(Decimal("0"), ge=0)
     old_appliances: Optional[List[OldApplianceCreate]] = None
     remark: Optional[str] = None
 
 
 class SalesOrderUpdate(BaseModel):
     customer_id: Optional[int] = None
-    items: Optional[List[SalesOrderItemCreate]] = None
-    discount_amount: Optional[Decimal] = None
-    subsidy_amount: Optional[Decimal] = None
+    items: Optional[List[SalesOrderItemCreate]] = Field(None, min_length=1)
+    discount_amount: Optional[Decimal] = Field(None, ge=0)
+    subsidy_amount: Optional[Decimal] = Field(None, ge=0)
     payment_status: Optional[str] = None
     remark: Optional[str] = None
 
 
 class OrderPaymentCreate(BaseModel):
     payment_method: str
-    amount: Decimal
+    amount: Decimal = Field(gt=0, description="付款金额，必须大于 0")
     remark: Optional[str] = None
 
 

@@ -13,23 +13,47 @@ def get_backup_dir() -> Path:
     return backup_dir
 
 
+BACKUP_SUFFIX = ".db"
+
+
+def resolve_backup_path(filename: str) -> Path:
+    """把用户给的备份文件名解析为备份目录内的路径。
+
+    只接受不含目录成分的 .db 文件名，拒绝 ../、子目录、绝对路径，防止读写备份目录之外的文件。
+    """
+    name = (filename or "").strip()
+    if (
+        not name
+        or name != Path(name).name
+        or "/" in name
+        or "\\" in name
+        or name in (".", "..")
+        or Path(name).suffix.lower() != BACKUP_SUFFIX
+    ):
+        raise ValueError(f"非法的备份文件名: {filename}（只允许不含路径的 {BACKUP_SUFFIX} 文件名）")
+
+    backup_dir = get_backup_dir().resolve()
+    path = (backup_dir / name).resolve()
+    if path.parent != backup_dir:
+        raise ValueError(f"非法的备份文件名: {filename}")
+    return path
+
+
 def create_backup(filename: Optional[str] = None) -> dict:
     """创建数据库备份"""
     db_path = Path(settings.DATABASE_PATH)
     if not db_path.exists():
         raise ValueError("数据库文件不存在")
 
-    backup_dir = get_backup_dir()
-
     if not filename:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         filename = f"yaxing_backup_{timestamp}.db"
 
-    backup_path = backup_dir / filename
+    backup_path = resolve_backup_path(filename)
     shutil.copy2(db_path, backup_path)
 
     return {
-        "filename": filename,
+        "filename": backup_path.name,
         "size": backup_path.stat().st_size,
         "created_at": datetime.now().isoformat(),
         "path": str(backup_path)
@@ -58,8 +82,8 @@ def restore_backup(filename: str) -> dict:
     # 延迟导入避免循环依赖
     from app.database import engine
 
-    backup_dir = get_backup_dir()
-    backup_path = backup_dir / filename
+    backup_path = resolve_backup_path(filename)
+    backup_dir = backup_path.parent
 
     if not backup_path.exists():
         raise ValueError(f"备份文件不存在: {filename}")
@@ -97,8 +121,7 @@ def restore_backup(filename: str) -> dict:
 
 def delete_backup(filename: str) -> dict:
     """删除备份文件"""
-    backup_dir = get_backup_dir()
-    backup_path = backup_dir / filename
+    backup_path = resolve_backup_path(filename)
 
     if not backup_path.exists():
         raise ValueError(f"备份文件不存在: {filename}")

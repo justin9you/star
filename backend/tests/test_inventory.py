@@ -117,7 +117,7 @@ class TestProductManagement:
             "sale_price": 150.00,
         }, headers=auth_headers)
         product_id = create_resp.json()["data"]["id"]
-        detail = client.get(f"/api/v1/inventory/products/{product_id}").json()["data"]
+        detail = client.get(f"/api/v1/inventory/products/{product_id}", headers=auth_headers).json()["data"]
         assert detail["status"] is True
 
     def test_disable_product_excluded_from_active_list(self, client, auth_headers):
@@ -137,11 +137,11 @@ class TestProductManagement:
         assert upd.status_code == 200
 
         # only_active 列表中不应包含
-        active = client.get("/api/v1/inventory/products?only_active=true&page_size=100").json()
+        active = client.get("/api/v1/inventory/products?only_active=true&page_size=100", headers=auth_headers).json()
         assert all(p["id"] != product_id for p in active["items"])
 
         # 普通列表仍能查到，且状态为停用
-        all_list = client.get("/api/v1/inventory/products?page_size=100").json()
+        all_list = client.get("/api/v1/inventory/products?page_size=100", headers=auth_headers).json()
         found = next((p for p in all_list["items"] if p["id"] == product_id), None)
         assert found is not None
         assert found["status"] is False
@@ -163,13 +163,13 @@ class TestProductManagement:
         assert create_resp.status_code == 200, f"Product creation failed: {create_resp.json()}"
 
         # 扫描商品 - 路径参数
-        response = client.get("/api/v1/inventory/products/scan/QR_SCAN_TEST")
+        response = client.get("/api/v1/inventory/products/scan/QR_SCAN_TEST", headers=auth_headers)
         # 即使返回404（可能入库问题），只验证API不崩溃
         assert response.status_code in [200, 404]
 
-    def test_scan_product_not_found(self, client):
+    def test_scan_product_not_found(self, client, auth_headers):
         """扫描不存在的商品"""
-        response = client.get("/api/v1/inventory/products/scan/NOTEXIST")
+        response = client.get("/api/v1/inventory/products/scan/NOTEXIST", headers=auth_headers)
         assert response.status_code == 404
 
 

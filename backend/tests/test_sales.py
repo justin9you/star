@@ -171,7 +171,7 @@ class TestSalesOrder:
 
         # 详情中国补字段独立返回
         order_id = create_resp.json()["data"]["id"]
-        detail = client.get(f"/api/v1/sales/orders/{order_id}").json()["data"]
+        detail = client.get(f"/api/v1/sales/orders/{order_id}", headers=auth_headers).json()["data"]
         assert detail["subsidy_amount"] == 60.00
         assert detail["discount_amount"] == 50.00
 
@@ -221,7 +221,7 @@ class TestSalesOrder:
         order_id = create_resp.json()["data"]["id"]
 
         # 获取详情
-        response = client.get(f"/api/v1/sales/orders/{order_id}")
+        response = client.get(f"/api/v1/sales/orders/{order_id}", headers=auth_headers)
         assert response.status_code == 200
         data = response.json()
         assert data["data"]["id"] == order_id
@@ -235,7 +235,7 @@ class TestSalesOrder:
         }, headers=auth_headers)
         order_id = create_resp.json()["data"]["id"]
 
-        detail = client.get(f"/api/v1/sales/orders/{order_id}").json()["data"]
+        detail = client.get(f"/api/v1/sales/orders/{order_id}", headers=auth_headers).json()["data"]
         assert detail["created_by_name"] == "testuser"
 
     def test_cancel_order(self, client, auth_headers):
@@ -252,7 +252,7 @@ class TestSalesOrder:
         assert response.status_code == 200
 
         # 验证状态 - 中文值
-        detail_resp = client.get(f"/api/v1/sales/orders/{order_id}")
+        detail_resp = client.get(f"/api/v1/sales/orders/{order_id}", headers=auth_headers)
         assert detail_resp.json()["data"]["status"] == "已作废"
 
     def test_cancel_order_with_reason(self, client, auth_headers):
@@ -267,7 +267,7 @@ class TestSalesOrder:
                                json={"cancel_reason": "客户退货"}, headers=auth_headers)
         assert response.status_code == 200
 
-        detail = client.get(f"/api/v1/sales/orders/{order_id}").json()["data"]
+        detail = client.get(f"/api/v1/sales/orders/{order_id}", headers=auth_headers).json()["data"]
         assert detail["status"] == "已作废"
         assert detail["cancel_reason"] == "客户退货"
         assert detail["cancelled_at"] is not None
@@ -287,7 +287,7 @@ class TestSalesOrder:
         assert response.status_code == 200
 
         # 验证状态 - 中文值
-        detail_resp = client.get(f"/api/v1/sales/orders/{order_id}")
+        detail_resp = client.get(f"/api/v1/sales/orders/{order_id}", headers=auth_headers)
         assert detail_resp.json()["data"]["payment_status"] == "已付款"
 
 
@@ -338,5 +338,5 @@ class TestOldAppliance:
 
         # 验证旧电器记录
         order_id = data["data"]["id"]
-        detail_resp = client.get(f"/api/v1/sales/orders/{order_id}")
+        detail_resp = client.get(f"/api/v1/sales/orders/{order_id}", headers=auth_headers)
         assert len(detail_resp.json()["data"]["old_appliances"]) == 1

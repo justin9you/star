@@ -106,18 +106,28 @@ def create_order(db: Session, customer_id: int, items: list[dict],
     total_amount = Decimal("0")
     order_items = []
 
+    # 同一商品可能分多行（如不同成交价），库存要按商品汇总后再校验，否则逐行校验会超卖
+    requested_by_product: dict[int, int] = {}
     for item in items:
-        product = inventory_service.get_product(db, item["product_id"])
+        if item["quantity"] <= 0:
+            raise ValueError("商品数量必须大于 0")
+        requested_by_product[item["product_id"]] = requested_by_product.get(item["product_id"], 0) + item["quantity"]
+
+    for product_id, requested in requested_by_product.items():
+        product = inventory_service.get_product(db, product_id)
         if not product:
-            raise ValueError(f"商品不存在: {item['product_id']}")
+            raise ValueError(f"商品不存在: {product_id}")
 
         # 检查总库存（跨所有仓库）
         all_inv = db.query(inventory_service.Inventory).filter(
-            inventory_service.Inventory.product_id == item["product_id"]
+            inventory_service.Inventory.product_id == product_id
         ).all()
         total_available = sum((inv.quantity or 0) + (inv.gift_quantity or 0) for inv in all_inv)
-        if total_available < item["quantity"]:
-            raise ValueError(f"商品 {product.name} 库存不足（总库存 {total_available}）")
+        if total_available < requested:
+            raise ValueError(f"商品 {product.name} 库存不足（总库存 {total_available}，本单需要 {requested}）")
+
+    for item in items:
+        product = inventory_service.get_product(db, item["product_id"])
 
         unit_price = Decimal(str(item["unit_price"]))
         subtotal = unit_price * item["quantity"]
@@ -226,6 +236,10 @@ def create_order(db: Session, customer_id: int, items: list[dict],
                 db.add(ledger)
 
             remaining -= deduct
+
+        if remaining > 0:
+            # 兜底：前面已按商品汇总校验过，走到这里说明库存数据异常，整单回滚而不是少扣
+            raise ValueError(f"商品 {item_data['product_name']} 库存扣减不足，差 {remaining}")
 
     # 处理旧电器入库
     if old_appliances:

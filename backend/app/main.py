@@ -1,10 +1,11 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
 from app.config import settings
 from app.database import init_db
 from app.routers import auth, inventory, sales, report, backup, purchase
+from app.services.auth import get_current_user
 
 
 @asynccontextmanager
@@ -31,12 +32,15 @@ app.add_middleware(
 )
 
 # Include routers
+# 认证路由自己管哪些接口需要登录（/login 必须公开）；其余业务路由一律要求登录
 app.include_router(auth.router, prefix=f"{settings.API_PREFIX}/auth", tags=["认证"])
-app.include_router(inventory.router, prefix=f"{settings.API_PREFIX}/inventory", tags=["库存管理"])
-app.include_router(sales.router, prefix=f"{settings.API_PREFIX}/sales", tags=["销售管理"])
-app.include_router(report.router, prefix=f"{settings.API_PREFIX}/report", tags=["报表统计"])
-app.include_router(backup.router, prefix=f"{settings.API_PREFIX}/backup", tags=["数据备份"])
-app.include_router(purchase.router, prefix=f"{settings.API_PREFIX}/purchase", tags=["进货管理"])
+
+REQUIRE_LOGIN = [Depends(get_current_user)]
+app.include_router(inventory.router, prefix=f"{settings.API_PREFIX}/inventory", tags=["库存管理"], dependencies=REQUIRE_LOGIN)
+app.include_router(sales.router, prefix=f"{settings.API_PREFIX}/sales", tags=["销售管理"], dependencies=REQUIRE_LOGIN)
+app.include_router(report.router, prefix=f"{settings.API_PREFIX}/report", tags=["报表统计"], dependencies=REQUIRE_LOGIN)
+app.include_router(backup.router, prefix=f"{settings.API_PREFIX}/backup", tags=["数据备份"], dependencies=REQUIRE_LOGIN)
+app.include_router(purchase.router, prefix=f"{settings.API_PREFIX}/purchase", tags=["进货管理"], dependencies=REQUIRE_LOGIN)
 
 
 @app.get("/")
