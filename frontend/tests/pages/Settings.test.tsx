@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '../utils'
+import { render, screen, waitFor, within } from '../utils'
 import userEvent from '@testing-library/user-event'
 import { message } from 'antd'
 import Settings from '../../src/pages/Settings'
@@ -98,5 +98,44 @@ describe('Settings - 修改密码', () => {
     })
     expect(mockLogout).not.toHaveBeenCalled()
     expect(mockNavigate).not.toHaveBeenCalled()
+  })
+})
+
+describe('Settings - 删除备份', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('翻到第 2 页删除时，按该行的文件名删除，而不是按页内行号', async () => {
+    const { backupApi } = await import('../../src/services/backupApi')
+    const backups = Array.from({ length: 12 }, (_, i) => ({
+      filename: `backup_${String(i + 1).padStart(2, '0')}.db`,
+      size: 1024,
+      created_at: '2026-12-14T10:00:00',
+      path: '',
+    }))
+    vi.mocked(backupApi.list).mockResolvedValue({ success: true, data: backups })
+    vi.mocked(backupApi.remove).mockResolvedValue({ success: true })
+
+    const user = userEvent.setup()
+    render(<Settings />)
+    await user.click(screen.getByRole('tab', { name: /数据备份/ }))
+    await screen.findByText('backup_01.db')
+
+    await user.click(screen.getByTitle('2'))
+    const row = (await screen.findByText('backup_11.db')).closest('tr') as HTMLElement
+    await user.click(within(row).getByRole('button', { name: /删除/ }))
+
+    const popover = await waitFor(() => {
+      const el = document.querySelector('.ant-popover:not(.ant-popover-hidden)')
+      expect(el).not.toBeNull()
+      return el as HTMLElement
+    })
+    expect(within(popover).getByText(/backup_11\.db/)).toBeTruthy()
+    await user.click(within(popover).getByRole('button', { name: /删\s*除/ }))
+
+    await waitFor(() => {
+      expect(backupApi.remove).toHaveBeenCalledWith('backup_11.db')
+    })
   })
 })

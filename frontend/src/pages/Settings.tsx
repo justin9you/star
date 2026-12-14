@@ -106,9 +106,9 @@ export default function Settings() {
     }
   }
 
-  const handleDelete = async (backupId: number) => {
+  const handleDelete = async (filename: string) => {
     try {
-      await backupApi.remove(backupId)
+      await backupApi.remove(filename)
       message.success('已删除')
       loadBackups()
     } catch {
@@ -142,11 +142,17 @@ export default function Settings() {
     },
     {
       title: '操作', key: 'action', width: 220,
-      render: (_: unknown, record: BackupItem, index: number) => (
+      render: (_: unknown, record: BackupItem) => (
         <Space size="small">
           <Button type="link" size="small" icon={<DownloadOutlined />} onClick={() => handleDownload(record.filename)}>下载</Button>
           <Button type="link" size="small" icon={<CloudUploadOutlined />} onClick={() => openRestore(record.filename)}>恢复</Button>
-          <Popconfirm title="确定删除该备份？" onConfirm={() => handleDelete(index + 1)} okText="删除" okButtonProps={{ danger: true }}>
+          <Popconfirm
+            title="确定删除该备份？"
+            description={record.filename}
+            onConfirm={() => handleDelete(record.filename)}
+            okText="删除"
+            okButtonProps={{ danger: true }}
+          >
             <Button type="link" size="small" danger icon={<DeleteOutlined />}>删除</Button>
           </Popconfirm>
         </Space>

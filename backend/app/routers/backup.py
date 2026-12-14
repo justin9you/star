@@ -77,15 +77,19 @@ async def upload_backup(
     return ResponseModel(data={"filename": file_path.name, "size": len(content)}, message="备份上传成功")
 
 
-@router.delete("/{backup_id}", response_model=ResponseModel)
-async def delete_backup(backup_id: int, current_user: User = Depends(get_current_user)):
-    try:
-        backups = backup_service.list_backups()
-        if backup_id > len(backups) or backup_id < 1:
-            raise HTTPException(status_code=404, detail="备份不存在")
+@router.delete("/{filename}", response_model=ResponseModel)
+async def delete_backup(filename: str, current_user: User = Depends(get_current_user)):
+    """按文件名删除备份。
 
-        filename = backups[backup_id - 1]["filename"]
-        result = backup_service.delete_backup(filename)
-        return ResponseModel(message="备份删除成功")
+    不用列表序号定位：序号随分页和新增备份变化，会删错文件。
+    """
+    try:
+        backup_path = backup_service.resolve_backup_path(filename)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+    if not backup_path.exists():
+        raise HTTPException(status_code=404, detail="备份不存在")
+
+    backup_service.delete_backup(backup_path.name)
+    return ResponseModel(message="备份删除成功")

@@ -17,13 +17,13 @@ export const backupApi = {
     return request.post('/backup/create')
   },
 
-  // backupId 为列表中的 1 基序号（后端按序号映射文件名）
   restore: async (filename: string): Promise<ApiResponse> => {
     return request.post('/backup/restore', null, { params: { filename } })
   },
 
-  remove: async (backupId: number): Promise<ApiResponse> => {
-    return request.delete(`/backup/${backupId}`)
+  // 按文件名删除：列表序号会随分页、新增备份变化，不能用来定位文件
+  remove: async (filename: string): Promise<ApiResponse> => {
+    return request.delete(`/backup/${encodeURIComponent(filename)}`)
   },
 
   download: async (filename: string): Promise<Blob> => {

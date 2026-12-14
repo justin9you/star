@@ -214,3 +214,31 @@ class TestSalesValidation:
         assert resp.status_code == 422
         payments = client.get(f"{API}/sales/orders/{order_id}/payments", headers=auth_headers).json()["data"]
         assert payments["payments"] == []
+
+
+# ==================== 按文件名删除备份 ====================
+class TestDeleteBackupByFilename:
+
+    def test_deletes_exactly_the_named_file(self, client, auth_headers, backup_env):
+        _, backup_dir, _ = backup_env
+        backup_dir.mkdir(exist_ok=True)
+        for name in ("a.db", "b.db", "c.db"):
+            (backup_dir / name).write_bytes(name.encode())
+
+        resp = client.delete(f"{API}/backup/b.db", headers=auth_headers)
+
+        assert resp.status_code == 200
+        assert sorted(p.name for p in backup_dir.glob("*.db")) == ["a.db", "c.db"]
+
+    def test_missing_file_returns_404(self, client, auth_headers, backup_env):
+        resp = client.delete(f"{API}/backup/not_exist.db", headers=auth_headers)
+        assert resp.status_code == 404
+
+    @pytest.mark.parametrize("filename", ["..%5Coutside.db", "outside.txt"])
+    def test_rejects_unsafe_filename(self, client, auth_headers, backup_env, filename):
+        tmp_path, _, _ = backup_env
+        (tmp_path / "outside.db").write_bytes(b"keep")
+        (tmp_path / "backups").mkdir(exist_ok=True)
+        resp = client.delete(f"{API}/backup/{filename}", headers=auth_headers)
+        assert resp.status_code == 400
+        assert (tmp_path / "outside.db").exists()
