@@ -259,13 +259,45 @@ def delete_warehouse(db: Session, warehouse_id: int, user_id: int = 1) -> None:
     if not warehouse:
         raise ValueError("仓库不存在")
 
-    inventory_count = db.query(Inventory).filter(Inventory.warehouse_id == warehouse_id, Inventory.quantity > 0).count()
-    if inventory_count > 0:
-        raise ValueError("该仓库有库存记录，无法删除")
+    if _has_stock(db, Inventory.warehouse_id == warehouse_id):
+        raise ValueError("该仓库还有库存（含搭送库存），无法删除")
+    if _warehouse_has_history(db, warehouse_id):
+        raise ValueError("该仓库已有进货、出入库或旧电器记录，不能删除，请改为禁用")
 
-    log_operation(db, user_id, "删除仓库", f"删除仓库: {warehouse.name}")
+    # 只剩数量为 0 的空库存行，随仓库一起删除，否则 ORM 会把其外键置空而违反非空约束
+    for inv in list(warehouse.inventory_items):
+        db.delete(inv)
+    log_operation(db, user_id, "删除仓库", f"删除仓库: {warehouse.name}", commit=False)
     db.delete(warehouse)
     db.commit()
+
+
+def _has_stock(db: Session, condition) -> bool:
+    return db.query(Inventory).filter(
+        condition, or_(Inventory.quantity > 0, Inventory.gift_quantity > 0)
+    ).first() is not None
+
+
+def _warehouse_has_history(db: Session, warehouse_id: int) -> bool:
+    from app.models.old_appliance import OldAppliance
+    from app.models.purchase_order import PurchaseOrder
+    from app.models.stock_ledger import StockLedger
+
+    return any(
+        db.query(model.id).filter(model.warehouse_id == warehouse_id).first() is not None
+        for model in (StockLedger, PurchaseOrder, OldAppliance)
+    )
+
+
+def _product_has_history(db: Session, product_id: int) -> bool:
+    from app.models.purchase_order import PurchaseOrderItem
+    from app.models.sales_order import SalesOrderItem
+    from app.models.stock_ledger import StockLedger
+
+    return any(
+        db.query(model.id).filter(model.product_id == product_id).first() is not None
+        for model in (SalesOrderItem, PurchaseOrderItem, StockLedger)
+    )
 
 
 # ==================== 商品管理 ====================
@@ -399,11 +431,15 @@ def delete_product(db: Session, product_id: int, user_id: int = 1) -> None:
     if not product:
         raise ValueError("商品不存在")
 
-    inventory_count = db.query(Inventory).filter(Inventory.product_id == product_id, Inventory.quantity > 0).count()
-    if inventory_count > 0:
-        raise ValueError("该商品有库存，无法删除")
+    if _has_stock(db, Inventory.product_id == product_id):
+        raise ValueError("该商品还有库存（含搭送库存），无法删除")
+    if _product_has_history(db, product_id):
+        raise ValueError("该商品已有销售或进货记录，不能删除，请改为停用")
 
-    log_operation(db, user_id, "删除商品", f"删除商品: {product.name}")
+    # 只剩数量为 0 的空库存行，随商品一起删除，否则 ORM 会把其外键置空而违反非空约束
+    for inv in list(product.inventory_items):
+        db.delete(inv)
+    log_operation(db, user_id, "删除商品", f"删除商品: {product.name}", commit=False)
     db.delete(product)
     db.commit()
 
