@@ -10,6 +10,7 @@ from app.models.old_appliance import OldAppliance
 from app.models.stock_ledger import StockLedger
 from app.services import inventory as inventory_service
 from app.services.log import log_operation
+from app.utils.clock import local_now
 
 
 # ==================== 客户管理 ====================
@@ -55,7 +56,7 @@ def update_customer(db: Session, customer_id: int, user_id: int = 1, **kwargs) -
         if value is not None and hasattr(customer, key):
             setattr(customer, key, value)
 
-    customer.updated_at = datetime.utcnow()
+    customer.updated_at = local_now()
     db.commit()
     db.refresh(customer)
 
@@ -336,9 +337,9 @@ def cancel_order(db: Session, order_id: int, user_id: int = 1, default_warehouse
 
     order.status = OrderStatus.CANCELLED.value
     order.cancel_reason = cancel_reason
-    order.cancelled_at = datetime.utcnow()
+    order.cancelled_at = local_now()
     order.cancelled_by = user_id
-    order.updated_at = datetime.utcnow()
+    order.updated_at = local_now()
     db.commit()
     db.refresh(order)
 
@@ -353,7 +354,7 @@ def mark_paid(db: Session, order_id: int, user_id: int = 1) -> SalesOrder:
         raise ValueError("订单不存在")
 
     order.payment_status = PaymentStatus.PAID.value
-    order.updated_at = datetime.utcnow()
+    order.updated_at = local_now()
     db.commit()
     db.refresh(order)
 
@@ -402,7 +403,7 @@ def add_payment(db: Session, order_id: int, payments: list[dict], user_id: int =
         order.payment_status = PaymentStatus.PARTIAL.value
     else:
         order.payment_status = PaymentStatus.UNPAID.value
-    order.updated_at = datetime.utcnow()
+    order.updated_at = local_now()
 
     db.commit()
     db.refresh(order)

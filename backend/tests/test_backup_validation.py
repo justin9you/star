@@ -1,9 +1,18 @@
 """回归测试：恢复/上传备份前校验文件是有效的系统数据库"""
 import io
+import sqlite3
 
 import pytest
 
 API = "/api/v1"
+
+
+def _users(path):
+    conn = sqlite3.connect(path)
+    try:
+        return conn.execute("SELECT * FROM users ORDER BY id").fetchall()
+    finally:
+        conn.close()
 
 
 def _restore(client, auth_headers, filename):
@@ -50,7 +59,8 @@ class TestRestoreValidation:
         resp = _restore(client, auth_headers, "good.db")
 
         assert resp.status_code == 200, resp.json()
-        assert db_path.read_bytes() == good.read_bytes()
+        # 恢复后会写入时间转换标记（user_version），所以比较数据而不是字节
+        assert _users(db_path) == _users(good)
 
 
 class TestUploadValidation:

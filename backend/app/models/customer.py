@@ -1,7 +1,7 @@
-from datetime import datetime
 from sqlalchemy import Column, Integer, String, DateTime, Text
 from sqlalchemy.orm import relationship
 from app.database import Base
+from app.utils.clock import local_now
 
 
 class Customer(Base):
@@ -17,7 +17,7 @@ class Customer(Base):
     address = Column(String(255), comment="详细地址")
     contact = Column(String(50), comment="联系人")
     remark = Column(Text, comment="备注")
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=local_now)
+    updated_at = Column(DateTime, default=local_now, onupdate=local_now)
 
     sales_orders = relationship("SalesOrder", back_populates="customer")

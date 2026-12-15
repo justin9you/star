@@ -4,6 +4,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.models.operation_log import OperationLog
+from app.utils.clock import local_now
 
 
 def log_operation(
@@ -25,7 +26,7 @@ def log_operation(
         operation_detail=operation_detail,
         before_data=json.dumps(before_data, ensure_ascii=False) if before_data else None,
         after_data=json.dumps(after_data, ensure_ascii=False) if after_data else None,
-        created_at=datetime.utcnow()
+        created_at=local_now()
     )
     db.add(log)
     if commit:

@@ -1,7 +1,7 @@
-from datetime import datetime
 from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Boolean, Index
 from sqlalchemy.orm import relationship
 from app.database import Base
+from app.utils.clock import local_now
 
 
 class StockLedger(Base):
@@ -16,7 +16,7 @@ class StockLedger(Base):
     quantity = Column(Integer, nullable=False, comment="数量（正数入库，负数出库）")
     is_gift = Column(Boolean, default=False, comment="是否搭送库存")
     reason = Column(String(100), comment="原因：销售出库/订单作废回滚等")
-    created_at = Column(DateTime, default=datetime.utcnow, comment="创建时间")
+    created_at = Column(DateTime, default=local_now, comment="创建时间")
 
     # 关联关系
     order = relationship("SalesOrder", back_populates="stock_ledgers")

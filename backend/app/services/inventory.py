@@ -1,4 +1,3 @@
-from datetime import datetime
 from typing import Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
@@ -9,6 +8,7 @@ from app.models.product import Product
 from app.models.warehouse import Warehouse
 from app.models.inventory import Inventory
 from app.services.log import log_operation
+from app.utils.clock import local_now
 
 
 # ==================== 品牌管理 ====================
@@ -66,7 +66,7 @@ def update_brand(db: Session, brand_id: int, name: Optional[str] = None, code: O
     if remark is not None:
         brand.remark = remark
 
-    brand.updated_at = datetime.utcnow()
+    brand.updated_at = local_now()
     db.commit()
     db.refresh(brand)
 
@@ -159,7 +159,7 @@ def update_category(db: Session, category_id: int, name: Optional[str] = None, c
     if status is not None:
         category.status = status
 
-    category.updated_at = datetime.utcnow()
+    category.updated_at = local_now()
     db.commit()
     db.refresh(category)
 
@@ -246,7 +246,7 @@ def update_warehouse(db: Session, warehouse_id: int, name: Optional[str] = None,
     if status is not None:
         warehouse.status = status
 
-    warehouse.updated_at = datetime.utcnow()
+    warehouse.updated_at = local_now()
     db.commit()
     db.refresh(warehouse)
 
@@ -386,7 +386,7 @@ def update_product(db: Session, product_id: int, user_id: int = 1, **kwargs) -> 
         if value is not None and hasattr(product, key):
             setattr(product, key, value)
 
-    product.updated_at = datetime.utcnow()
+    product.updated_at = local_now()
     db.commit()
     db.refresh(product)
 
@@ -455,7 +455,7 @@ def stock_in(db: Session, product_id: int, warehouse_id: int, quantity: int,
     else:
         inv.quantity += quantity
 
-    inv.updated_at = datetime.utcnow()
+    inv.updated_at = local_now()
 
     # 非搭送项更新商品进货价
     if purchase_price is not None and not is_gift:
@@ -505,7 +505,7 @@ def stock_out(db: Session, product_id: int, warehouse_id: int, quantity: int,
     inv.gift_quantity = (inv.gift_quantity or 0) - consume_gift
     inv.quantity -= quantity - consume_gift
 
-    inv.updated_at = datetime.utcnow()
+    inv.updated_at = local_now()
     if commit:
         db.commit()
         db.refresh(inv)
@@ -552,7 +552,7 @@ def reverse_stock_in(db: Session, product_id: int, warehouse_id: int, quantity: 
 
     before = {"quantity": normal, "gift_quantity": gift}
     inv.quantity, inv.gift_quantity = new_normal, new_gift
-    inv.updated_at = datetime.utcnow()
+    inv.updated_at = local_now()
     if commit:
         db.commit()
         db.refresh(inv)

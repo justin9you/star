@@ -6,6 +6,7 @@ from decimal import Decimal
 from app.models.purchase_order import PurchaseOrder, PurchaseOrderItem, PurchaseOrderStatus
 from app.services import inventory as inventory_service
 from app.services.log import log_operation
+from app.utils.clock import local_now
 
 
 def generate_purchase_order_no(db: Session) -> str:
@@ -166,7 +167,7 @@ def cancel_purchase_order(db: Session, order_id: int, user_id: int = 1) -> Purch
         )
 
     order.status = PurchaseOrderStatus.CANCELLED.value
-    order.updated_at = datetime.utcnow()
+    order.updated_at = local_now()
     db.commit()
     db.refresh(order)
 

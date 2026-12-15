@@ -1,7 +1,7 @@
-from datetime import datetime
 from sqlalchemy import Column, Integer, Numeric, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from app.database import Base
+from app.utils.clock import local_now
 
 
 class Inventory(Base):
@@ -13,7 +13,7 @@ class Inventory(Base):
     quantity = Column(Integer, default=0, comment="库存数量")
     gift_quantity = Column(Integer, default=0, comment="搭送库存数量")
     min_quantity = Column(Integer, default=10, comment="最低库存预警")
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at = Column(DateTime, default=local_now, onupdate=local_now)
 
     product = relationship("Product", back_populates="inventory_items")
     warehouse = relationship("Warehouse", back_populates="inventory_items")

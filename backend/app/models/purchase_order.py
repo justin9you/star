@@ -1,8 +1,8 @@
-from datetime import datetime
 from sqlalchemy import Column, Integer, String, DateTime, Numeric, ForeignKey, Boolean, Enum
 from sqlalchemy.orm import relationship
 from app.database import Base
 import enum
+from app.utils.clock import local_now
 
 
 class PurchaseOrderStatus(str, enum.Enum):
@@ -24,8 +24,8 @@ class PurchaseOrder(Base):
     gift_quantity = Column(Integer, default=0, comment="搭送数量")
     status = Column(String(20), default=PurchaseOrderStatus.COMPLETED.value, comment="状态")
     remark = Column(String(255), comment="备注")
-    created_at = Column(DateTime, default=datetime.utcnow, comment="创建时间")
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=local_now, comment="创建时间")
+    updated_at = Column(DateTime, default=local_now, onupdate=local_now)
 
     items = relationship("PurchaseOrderItem", back_populates="order", cascade="all, delete-orphan")
     warehouse = relationship("Warehouse")

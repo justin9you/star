@@ -1,8 +1,8 @@
-from datetime import datetime
 from sqlalchemy import Column, Integer, String, DateTime, Numeric, ForeignKey, Boolean, Enum
 from sqlalchemy.orm import relationship
 from app.database import Base
 import enum
+from app.utils.clock import local_now
 
 
 class PaymentStatus(str, enum.Enum):
@@ -49,8 +49,8 @@ class SalesOrder(Base):
     cancel_reason = Column(String(255), comment="作废原因")
     cancelled_at = Column(DateTime, comment="作废时间")
     cancelled_by = Column(Integer, ForeignKey("users.id"), comment="作废人ID")
-    created_at = Column(DateTime, default=datetime.utcnow, comment="开单时间")
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=local_now, comment="开单时间")
+    updated_at = Column(DateTime, default=local_now, onupdate=local_now)
 
     customer = relationship("Customer", back_populates="sales_orders")
     creator = relationship("User", foreign_keys=[created_by])
@@ -70,7 +70,7 @@ class OrderPayment(Base):
     payment_method = Column(String(20), nullable=False, comment="支付方式")
     amount = Column(Numeric(10, 2), nullable=False, comment="支付金额")
     remark = Column(String(255), comment="备注")
-    created_at = Column(DateTime, default=datetime.utcnow, comment="支付时间")
+    created_at = Column(DateTime, default=local_now, comment="支付时间")
     created_by = Column(Integer, ForeignKey("users.id"), comment="操作人ID")
 
     order = relationship("SalesOrder", back_populates="payments")

@@ -1,7 +1,7 @@
-from datetime import datetime
 from sqlalchemy import Column, Integer, String, DateTime, Boolean
 from sqlalchemy.orm import relationship
 from app.database import Base
+from app.utils.clock import local_now
 
 
 class Warehouse(Base):
@@ -14,8 +14,8 @@ class Warehouse(Base):
     manager = Column(String(50), comment="负责人")
     phone = Column(String(20), comment="联系电话")
     status = Column(Boolean, default=True, comment="状态：True启用，False禁用")
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=local_now)
+    updated_at = Column(DateTime, default=local_now, onupdate=local_now)
 
     inventory_items = relationship("Inventory", back_populates="warehouse")
     old_appliances = relationship("OldAppliance", back_populates="warehouse")

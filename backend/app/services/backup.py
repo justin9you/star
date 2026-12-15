@@ -164,6 +164,10 @@ def restore_backup(filename: str) -> dict:
     # 恢复备份（此时无打开的连接，覆盖生效）
     shutil.copy2(backup_path, db_path)
 
+    # 旧备份里的时间是 UTC，转换为本机时间（已转换过的备份会跳过）
+    from app.services.tz_migration import convert_utc_to_local
+    convert_utc_to_local(db_path)
+
     return {
         "filename": filename,
         "restored_at": datetime.now().isoformat(),

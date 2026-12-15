@@ -1,6 +1,6 @@
-from datetime import datetime
 from sqlalchemy import Column, Integer, String, DateTime, Text
 from app.database import Base
+from app.utils.clock import local_now
 
 
 class OperationLog(Base):
@@ -12,4 +12,4 @@ class OperationLog(Base):
     operation_detail = Column(String(255), comment="操作详情")
     before_data = Column(Text, comment="操作前数据（JSON）")
     after_data = Column(Text, comment="操作后数据（JSON）")
-    created_at = Column(DateTime, default=datetime.utcnow, comment="操作时间")
+    created_at = Column(DateTime, default=local_now, comment="操作时间")

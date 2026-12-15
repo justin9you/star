@@ -1,7 +1,7 @@
-from datetime import datetime
 from sqlalchemy import Column, Integer, String, DateTime, Text, Numeric, ForeignKey, Boolean
 from sqlalchemy.orm import relationship
 from app.database import Base
+from app.utils.clock import local_now
 
 
 class Product(Base):
@@ -19,8 +19,8 @@ class Product(Base):
     barcode = Column(String(50), index=True, comment="条形码")
     status = Column(Boolean, default=True, comment="状态：True上架，False停用")
     remark = Column(Text, comment="备注")
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=local_now)
+    updated_at = Column(DateTime, default=local_now, onupdate=local_now)
 
     brand = relationship("Brand", back_populates="products")
     category = relationship("Category", back_populates="products")

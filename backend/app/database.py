@@ -54,6 +54,9 @@ def init_db():
     # 自动迁移：为已有表添加缺失的列
     _migrate_add_columns(engine)
 
+    # 一次性把旧数据的 UTC 时间转为本机时间（须在创建默认管理员之前）
+    _convert_legacy_utc_timestamps()
+
     # 创建默认管理员用户
     db = SessionLocal()
     try:
@@ -78,6 +81,34 @@ def init_db():
         print(f"创建默认管理员用户失败: {e}")
     finally:
         db.close()
+
+
+def _convert_legacy_utc_timestamps():
+    """旧库的时间按 UTC 存储，启动时转换一次；转换前先把整个库备份一份"""
+    import shutil
+    import sqlite3
+    from datetime import datetime as _dt
+
+    from app.services.tz_migration import convert_utc_to_local, needs_conversion
+
+    if not DATABASE_PATH.exists() or not needs_conversion(DATABASE_PATH):
+        return
+
+    conn = sqlite3.connect(DATABASE_PATH)
+    try:
+        has_data = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] > 0
+    finally:
+        conn.close()
+
+    if has_data:
+        backup_dir = Path(settings.BACKUP_DIR)
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        backup_path = backup_dir / f"pre_tz_migration_{_dt.now().strftime('%Y%m%d_%H%M%S')}.db"
+        shutil.copy2(DATABASE_PATH, backup_path)
+        print(f"时间转换前已备份数据库: {backup_path}")
+
+    convert_utc_to_local(DATABASE_PATH)
+    print("已将历史数据的 UTC 时间转换为本机时间")
 
 
 def _migrate_add_columns(engine):
