@@ -143,7 +143,7 @@ export default function CustomerManagement() {
         <Space>
           <Input.Search autoComplete="off"
             placeholder="搜索姓名/电话"
-            onSearch={setKeyword}
+            onSearch={(v) => { setKeyword(v); setPage(1) }}
             allowClear
             style={{ width: 420 }}
           />

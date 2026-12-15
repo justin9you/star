@@ -42,16 +42,19 @@ describe('amountToChinese', () => {
     expect(amountToChinese(amount)).toBe(expected)
   })
 
-  it('每一个 0.01–9999.99 的金额，大写的角分都与小写一致', () => {
+  it('0.01–9999.99 每隔 7 分取样，大写的角分都与小写一致', () => {
     const DIGITS = '零壹贰叁肆伍陆柒捌玖'
+    // 取样十几万个，逐个调用 expect 会超时，所以收集不一致的金额后统一断言
+    const mismatches: string[] = []
     for (let cents = 1; cents < 1_000_000; cents += 7) {
       const text = amountToChinese(cents / 100)
       const jiao = Math.floor(cents / 10) % 10
       const fen = cents % 10
-      if (jiao > 0) expect(text).toContain(`${DIGITS[jiao]}角`)
-      if (fen > 0) expect(text.endsWith(`${DIGITS[fen]}分`)).toBe(true)
-      else expect(text.endsWith('整')).toBe(true)
+      const isJiaoOk = jiao === 0 || text.includes(`${DIGITS[jiao]}角`)
+      const isFenOk = text.endsWith(fen > 0 ? `${DIGITS[fen]}分` : '整')
+      if (!isJiaoOk || !isFenOk) mismatches.push(`${cents / 100} → ${text}`)
     }
+    expect(mismatches).toEqual([])
   })
 
   it('接受字符串金额', () => {

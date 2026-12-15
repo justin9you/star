@@ -49,6 +49,7 @@ export default function OrderList() {
     const date = searchParams.get('date')
     if (date) {
       setDateFilter(date)
+      setPage(1)
     }
     if (highlight && autoDetail) {
       const orderId = parseInt(highlight, 10)
@@ -242,11 +243,11 @@ export default function OrderList() {
             placeholder="选择日期"
             allowClear
             value={dateFilter ? dayjs(dateFilter) : null}
-            onChange={(date) => setDateFilter(date ? date.format('YYYY-MM-DD') : '')}
+            onChange={(date) => { setDateFilter(date ? date.format('YYYY-MM-DD') : ''); setPage(1) }}
           />
           <Input.Search autoComplete="off"
             placeholder="搜索订单号"
-            onSearch={setKeyword}
+            onSearch={(v) => { setKeyword(v); setPage(1) }}
             allowClear
             style={{ width: 420 }}
           />
@@ -255,7 +256,7 @@ export default function OrderList() {
             allowClear
             style={{ width: 120 }}
             value={paymentStatus}
-            onChange={setPaymentStatus}
+            onChange={(v) => { setPaymentStatus(v); setPage(1) }}
             options={[
               { value: '未付款', label: '未付款' },
               { value: '部分付款', label: '部分付款' },
@@ -267,7 +268,7 @@ export default function OrderList() {
             allowClear
             style={{ width: 120 }}
             value={status}
-            onChange={setStatus}
+            onChange={(v) => { setStatus(v); setPage(1) }}
             options={[
               { value: '有效', label: '正常' },
               { value: '已作废', label: '已作废' },

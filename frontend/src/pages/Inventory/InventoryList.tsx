@@ -95,7 +95,7 @@ export default function InventoryList() {
         <Space>
           <Input.Search autoComplete="off"
             placeholder="搜索商品名称"
-            onSearch={setKeyword}
+            onSearch={(v) => { setKeyword(v); setPage(1) }}
             allowClear
             style={{ width: 420 }}
           />
@@ -104,13 +104,13 @@ export default function InventoryList() {
             allowClear
             style={{ width: 160 }}
             value={warehouseFilter}
-            onChange={setWarehouseFilter}
+            onChange={(v) => { setWarehouseFilter(v); setPage(1) }}
             options={warehouses.map(w => ({ value: w.id, label: w.name }))}
           />
           <Button
             type={lowStockOnly ? 'primary' : 'default'}
             danger={lowStockOnly}
-            onClick={() => setLowStockOnly(!lowStockOnly)}
+            onClick={() => { setLowStockOnly(!lowStockOnly); setPage(1) }}
           >
             仅看库存不足
           </Button>
@@ -125,7 +125,7 @@ export default function InventoryList() {
           type="warning"
           showIcon
           closable
-          onClose={() => setLowStockOnly(false)}
+          onClose={() => { setLowStockOnly(false); setPage(1) }}
           style={{ marginBottom: 16 }}
         />
       )}

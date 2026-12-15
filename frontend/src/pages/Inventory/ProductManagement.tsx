@@ -193,7 +193,7 @@ export default function ProductManagement() {
         <Space>
           <Input.Search autoComplete="off"
             placeholder="搜索商品名称/二维码/条形码"
-            onSearch={setKeyword}
+            onSearch={(v) => { setKeyword(v); setPage(1) }}
             allowClear
             style={{ width: 420 }}
           />

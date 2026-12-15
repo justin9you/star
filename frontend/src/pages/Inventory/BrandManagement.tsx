@@ -98,7 +98,7 @@ export default function BrandManagement() {
         <Space>
           <Input.Search autoComplete="off"
             placeholder="搜索品牌"
-            onSearch={setKeyword}
+            onSearch={(v) => { setKeyword(v); setPage(1) }}
             allowClear
             style={{ width: 420 }}
           />
