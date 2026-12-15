@@ -1,19 +1,26 @@
+import asyncio
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from app.config import settings
 from app.database import init_db
 from app.routers import auth, inventory, sales, report, backup, purchase
 from app.services.auth import get_current_user
+from app.services.auto_backup import auto_backup_loop
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
     init_db()
+    backup_task = asyncio.create_task(auto_backup_loop())
     yield
     # Shutdown
+    backup_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await backup_task
 
 
 app = FastAPI(

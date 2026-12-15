@@ -6,6 +6,8 @@ import { useAuthStore } from '../stores/authStore'
 import { authApi } from '../services/authApi'
 import { backupApi, type BackupItem } from '../services/backupApi'
 
+const fmtTime = (v?: string) => v?.replace('T', ' ').slice(0, 19) || '-'
+
 const fmtSize = (n: number) =>
   n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(2)} MB`
 
@@ -130,6 +132,10 @@ export default function Settings() {
     }
   }
 
+  const lastAutoBackup = backups
+    .filter(b => b.is_auto)
+    .reduce<string | undefined>((latest, b) => (!latest || b.created_at > latest ? b.created_at : latest), undefined)
+
   const backupColumns = [
     { title: '备份文件', dataIndex: 'filename', key: 'filename' },
     {
@@ -138,7 +144,7 @@ export default function Settings() {
     },
     {
       title: '备份时间', dataIndex: 'created_at', key: 'created_at', width: 180,
-      render: (v: string) => <span style={{ whiteSpace: 'nowrap' }}>{v?.replace('T', ' ').slice(0, 19) || '-'}</span>,
+      render: (v: string) => <span style={{ whiteSpace: 'nowrap' }}>{fmtTime(v)}</span>,
     },
     {
       title: '操作', key: 'action', width: 220,
@@ -215,8 +221,10 @@ export default function Settings() {
 
                   <Divider />
                   <Descriptions column={1} size="small">
-                    <Descriptions.Item label="自动备份">每日自动备份一次</Descriptions.Item>
-                    <Descriptions.Item label="保留策略">保留最近 30 天备份</Descriptions.Item>
+                    <Descriptions.Item label="自动备份">
+                      系统运行时每天自动备份一次（{lastAutoBackup ? `最近一次：${fmtTime(lastAutoBackup)}` : '还没有自动备份'}）
+                    </Descriptions.Item>
+                    <Descriptions.Item label="保留策略">自动备份保留最近 30 天；手动备份不会自动删除</Descriptions.Item>
                   </Descriptions>
                 </Card>
               )

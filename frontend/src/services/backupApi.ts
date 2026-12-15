@@ -6,6 +6,7 @@ export interface BackupItem {
   size: number
   created_at: string
   path: string
+  is_auto: boolean
 }
 
 export const backupApi = {

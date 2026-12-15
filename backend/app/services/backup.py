@@ -1,7 +1,8 @@
 import os
+import re
 import shutil
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Optional
 
@@ -15,6 +16,22 @@ def get_backup_dir() -> Path:
 
 
 BACKUP_SUFFIX = ".db"
+AUTO_BACKUP_PATTERN = re.compile(r"yaxing_auto_(\d{8})\.db")
+
+
+def auto_backup_filename(day: date) -> str:
+    return f"yaxing_auto_{day:%Y%m%d}{BACKUP_SUFFIX}"
+
+
+def auto_backup_date(filename: str) -> Optional[date]:
+    """从文件名取自动备份的日期；不是自动备份或日期无效则返回 None"""
+    match = AUTO_BACKUP_PATTERN.fullmatch(filename)
+    if not match:
+        return None
+    try:
+        return datetime.strptime(match.group(1), "%Y%m%d").date()
+    except ValueError:
+        return None
 
 
 def resolve_backup_path(filename: str) -> Path:
@@ -120,7 +137,8 @@ def list_backups() -> list[dict]:
             "filename": f.name,
             "size": stat.st_size,
             "created_at": datetime.fromtimestamp(stat.st_mtime).isoformat(),
-            "path": str(f)
+            "path": str(f),
+            "is_auto": auto_backup_date(f.name) is not None
         })
 
     return backups
@@ -185,18 +203,3 @@ def delete_backup(filename: str) -> dict:
     backup_path.unlink()
 
     return {"message": f"备份 {filename} 已删除"}
-
-
-def cleanup_old_backups() -> int:
-    """清理过期备份"""
-    backup_dir = get_backup_dir()
-    retention_days = settings.BACKUP_RETENTION_DAYS
-    cutoff = datetime.now().timestamp() - (retention_days * 86400)
-
-    deleted_count = 0
-    for f in backup_dir.glob("*.db"):
-        if f.stat().st_mtime < cutoff:
-            f.unlink()
-            deleted_count += 1
-
-    return deleted_count

@@ -113,6 +113,7 @@ describe('Settings - 删除备份', () => {
       size: 1024,
       created_at: '2026-12-14T10:00:00',
       path: '',
+      is_auto: false,
     }))
     vi.mocked(backupApi.list).mockResolvedValue({ success: true, data: backups })
     vi.mocked(backupApi.remove).mockResolvedValue({ success: true })
@@ -137,5 +138,35 @@ describe('Settings - 删除备份', () => {
     await waitFor(() => {
       expect(backupApi.remove).toHaveBeenCalledWith('backup_11.db')
     })
+  })
+})
+
+describe('Settings - 自动备份状态', () => {
+  const item = (filename: string, createdAt: string, isAuto: boolean) => (
+    { filename, size: 1024, created_at: createdAt, path: '', is_auto: isAuto }
+  )
+
+  async function openBackupTab(data: ReturnType<typeof item>[]) {
+    const { backupApi } = await import('../../src/services/backupApi')
+    vi.mocked(backupApi.list).mockResolvedValue({ success: true, data })
+    const user = userEvent.setup()
+    render(<Settings />)
+    await user.click(screen.getByRole('tab', { name: /数据备份/ }))
+  }
+
+  it('显示最近一次自动备份的时间，不把手动备份算进去', async () => {
+    await openBackupTab([
+      item('yaxing_backup_20261215_200000.db', '2026-12-15T20:00:00', false),
+      item('yaxing_auto_20261213.db', '2026-12-13T08:30:00', true),
+      item('yaxing_auto_20261214.db', '2026-12-14T08:31:00', true),
+    ])
+
+    expect(await screen.findByText(/最近一次：2026-12-14 08:31:00/)).toBeTruthy()
+  })
+
+  it('没有自动备份时明确说明', async () => {
+    await openBackupTab([item('yaxing_backup_20261215_200000.db', '2026-12-15T20:00:00', false)])
+
+    expect(await screen.findByText(/还没有自动备份/)).toBeTruthy()
   })
 })
