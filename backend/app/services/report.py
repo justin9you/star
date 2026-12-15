@@ -2,7 +2,7 @@ from datetime import datetime, date, timedelta
 from typing import Optional
 from decimal import Decimal
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 from app.models.sales_order import SalesOrder, SalesOrderItem, OrderPayment
 from app.models.product import Product
@@ -131,8 +131,10 @@ def get_inventory_report(db: Session, warehouse_id: Optional[int] = None) -> lis
 
 def get_old_appliance_report(db: Session, start_date: Optional[date] = None,
                               end_date: Optional[date] = None) -> list[dict]:
-    """旧货报表"""
-    query = db.query(OldAppliance)
+    """旧货报表：排除已作废订单带来的旧电器；不挂订单的单独回收记录保留"""
+    query = db.query(OldAppliance).outerjoin(
+        SalesOrder, OldAppliance.order_id == SalesOrder.id
+    ).filter(or_(OldAppliance.order_id.is_(None), SalesOrder.status != "已作废"))
 
     if start_date:
         query = query.filter(OldAppliance.recycle_date >= datetime.combine(start_date, datetime.min.time()))
