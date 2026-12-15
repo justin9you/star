@@ -1,3 +1,4 @@
+from datetime import date
 from fastapi import APIRouter, Depends, Query, HTTPException, Body
 from sqlalchemy.orm import Session
 from typing import Optional, List
@@ -108,10 +109,10 @@ async def list_orders(
     order_no: Optional[str] = None,
     payment_status: Optional[str] = None,
     status: Optional[str] = None,
-    date: Optional[str] = None,
+    order_date: Optional[date] = Query(None, alias="date", description="开单日期 YYYY-MM-DD"),
     db: Session = Depends(get_db)
 ):
-    items, total = sales_service.get_orders(db, page, page_size, customer_id, order_no, payment_status, status, date)
+    items, total = sales_service.get_orders(db, page, page_size, customer_id, order_no, payment_status, status, order_date)
     result_items = []
     for o in items:
         # 优先使用快照数据，兼容旧订单回查

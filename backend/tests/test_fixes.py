@@ -125,9 +125,8 @@ class TestDateFilter:
             test_db, customer.id,
             [{"product_id": product.id, "quantity": 1, "unit_price": 150}],
         )
-        today = date.today().isoformat()
-        orders, total = sales_service.get_orders(test_db, order_date=today)
+        orders, total = sales_service.get_orders(test_db, order_date=date.today())
         assert total == 1
         # 不存在的历史日期应为空
-        _, none_total = sales_service.get_orders(test_db, order_date="2000-01-01")
+        _, none_total = sales_service.get_orders(test_db, order_date=date(2000, 1, 1))
         assert none_total == 0

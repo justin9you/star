@@ -267,7 +267,7 @@ def create_order(db: Session, customer_id: int, items: list[dict],
 def get_orders(db: Session, page: int = 1, page_size: int = 20,
                customer_id: Optional[int] = None, order_no: Optional[str] = None,
                payment_status: Optional[str] = None, status: Optional[str] = None,
-               order_date: Optional[str] = None) -> tuple[list[SalesOrder], int]:
+               order_date: Optional[date] = None) -> tuple[list[SalesOrder], int]:
     query = db.query(SalesOrder)
     if customer_id:
         query = query.filter(SalesOrder.customer_id == customer_id)
@@ -278,16 +278,12 @@ def get_orders(db: Session, page: int = 1, page_size: int = 20,
     if status:
         query = query.filter(SalesOrder.status == status)
     if order_date:
-        # 按日期筛选（当天 00:00 <= created_at < 次日 00:00），不依赖字符串格式
-        try:
-            day = datetime.strptime(order_date, "%Y-%m-%d").date()
-            day_start = datetime.combine(day, datetime.min.time())
-            query = query.filter(
-                SalesOrder.created_at >= day_start,
-                SalesOrder.created_at < day_start + timedelta(days=1)
-            )
-        except ValueError:
-            pass
+        # 按日期筛选（当天 00:00 <= created_at < 次日 00:00）；格式校验在路由层完成
+        day_start = datetime.combine(order_date, datetime.min.time())
+        query = query.filter(
+            SalesOrder.created_at >= day_start,
+            SalesOrder.created_at < day_start + timedelta(days=1)
+        )
     total = query.count()
     orders = query.order_by(SalesOrder.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
     return orders, total
