@@ -365,6 +365,11 @@ def get_product_by_barcode(db: Session, barcode: str) -> Optional[Product]:
     return db.query(Product).filter(Product.barcode == barcode).first()
 
 
+def is_product_active(product: Product) -> bool:
+    """是否上架；老数据 status 为 NULL 视为上架，与 get_products(only_active=True) 口径一致"""
+    return product.status is not False
+
+
 def get_product_by_code(db: Session, code: str) -> Optional[dict]:
     """根据二维码或条形码查询商品，返回商品信息和库存"""
     product = db.query(Product).filter(
@@ -398,7 +403,8 @@ def get_product_by_code(db: Session, code: str) -> Optional[dict]:
         "qr_code": product.qr_code,
         "barcode": product.barcode,
         "total_stock": total_quantity,
-        "has_stock": total_quantity > 0
+        "has_stock": total_quantity > 0,
+        "is_active": is_product_active(product)
     }
 
 

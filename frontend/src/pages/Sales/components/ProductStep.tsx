@@ -73,7 +73,11 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
     try {
       const res = await inventoryApi.scanProduct(code)
       if (res.data) {
-        const product = res.data as { id: number; name: string; sale_price: number; unit: string; has_stock: boolean }
+        const product = res.data as { id: number; name: string; sale_price: number; unit: string; has_stock: boolean; is_active: boolean }
+        if (!product.is_active) {
+          setNoStockWarning(`"${product.name}" 已停用，不能销售`)
+          return true
+        }
         if (!product.has_stock) {
           setNoStockWarning(`"${product.name}" 库存不足`)
           return true
@@ -96,7 +100,7 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
     }
     setSearchLoading(true)
     try {
-      const res = await inventoryApi.getProducts(1, 20, { keyword })
+      const res = await inventoryApi.getProducts(1, 20, { keyword, onlyActive: true })
       onProductsUpdate(res.items || [])
     } finally {
       setSearchLoading(false)
@@ -199,7 +203,7 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
       message.success('商品添加成功')
       setProductModalOpen(false)
       productForm.resetFields()
-      const prodRes = await inventoryApi.getProducts(1, 100)
+      const prodRes = await inventoryApi.getProducts(1, 100, { onlyActive: true })
       onProductsUpdate(prodRes.items || [])
     } catch {
       message.error('添加失败')

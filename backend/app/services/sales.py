@@ -118,6 +118,8 @@ def create_order(db: Session, customer_id: int, items: list[dict],
         product = inventory_service.get_product(db, product_id)
         if not product:
             raise ValueError(f"商品不存在: {product_id}")
+        if not inventory_service.is_product_active(product):
+            raise ValueError(f"商品 {product.name} 已停用，不能销售")
 
         # 检查总库存（跨所有仓库）
         all_inv = db.query(inventory_service.Inventory).filter(

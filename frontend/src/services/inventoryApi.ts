@@ -94,7 +94,7 @@ export const inventoryApi = {
     return request.get(`/inventory/products/qr/${qrCode}`)
   },
 
-  scanProduct: async (code: string): Promise<ApiResponse<{ id: number; name: string; sale_price: number; unit: string; total_stock: number; has_stock: boolean }>> => {
+  scanProduct: async (code: string): Promise<ApiResponse<{ id: number; name: string; sale_price: number; unit: string; total_stock: number; has_stock: boolean; is_active: boolean }>> => {
     return request.get(`/inventory/products/scan/${code}`)
   },
 
