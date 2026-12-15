@@ -9,7 +9,7 @@ from app.schemas.common import Token, ResponseModel, ChangePasswordRequest
 from app.config import settings
 from app.services.auth import (
     authenticate_user,
-    create_access_token,
+    create_user_token,
     get_current_user,
     verify_password,
     get_password_hash,
@@ -35,10 +35,7 @@ async def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    access_token = create_access_token(
-        data={"sub": user.username},
-        expires_delta=timedelta(seconds=settings.JWT_EXPIRES_IN)
-    )
+    access_token = create_user_token(user, expires_delta=timedelta(seconds=settings.JWT_EXPIRES_IN))
 
     # 记录登录日志
     log_operation(db, user.id, "登录", f"用户 {user.username} 登录成功")

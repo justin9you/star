@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 from datetime import datetime, timedelta
 from typing import Optional
 from jose import JWTError, jwt
@@ -27,6 +29,24 @@ def get_password_hash(password: str) -> str:
     salt = bcrypt.gensalt()
     hashed = bcrypt.hashpw(password_bytes, salt)
     return hashed.decode('utf-8')
+
+
+PASSWORD_FINGERPRINT_CLAIM = "pwd"
+PASSWORD_FINGERPRINT_LEN = 16
+
+
+def password_fingerprint(hashed_password: str) -> str:
+    """由当前密码哈希派生的短指纹，写进 token；改密码后哈希变化，旧 token 随之失效"""
+    digest = hmac.new(settings.JWT_SECRET.encode("utf-8"), hashed_password.encode("utf-8"), hashlib.sha256)
+    return digest.hexdigest()[:PASSWORD_FINGERPRINT_LEN]
+
+
+def create_user_token(user: User, expires_delta: Optional[timedelta] = None) -> str:
+    """为用户签发登录 token，带上密码指纹"""
+    return create_access_token(
+        {"sub": user.username, PASSWORD_FINGERPRINT_CLAIM: password_fingerprint(user.hashed_password)},
+        expires_delta,
+    )
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
@@ -70,6 +90,13 @@ def get_current_user(
 
     user = db.query(User).filter(User.username == username).first()
     if user is None:
+        raise credentials_exception
+
+    # 密码改过（或 token 不带指纹）则拒绝，确保改密码后其他设备上的旧登录失效
+    token_fingerprint = payload.get(PASSWORD_FINGERPRINT_CLAIM)
+    if not isinstance(token_fingerprint, str) or not hmac.compare_digest(
+        token_fingerprint, password_fingerprint(user.hashed_password)
+    ):
         raise credentials_exception
 
     return user
