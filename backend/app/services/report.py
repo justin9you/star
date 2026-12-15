@@ -10,6 +10,8 @@ from app.models.inventory import Inventory
 from app.models.old_appliance import OldAppliance
 from app.services import inventory as inventory_service
 
+ZERO = Decimal("0")
+
 
 def get_daily_sales(db: Session, target_date: Optional[date] = None) -> dict:
     """今日销售统计"""
@@ -26,8 +28,9 @@ def get_daily_sales(db: Session, target_date: Optional[date] = None) -> dict:
     ).all()
 
     total_orders = len(orders)
-    total_amount = sum(float(o.final_amount) for o in orders)
-    subsidy_amount = sum(float(o.subsidy_amount or 0) for o in orders)
+    # 金额一律用 Decimal 累加，转 float 会出现 0.30000000000000004
+    total_amount = sum((o.final_amount or ZERO for o in orders), ZERO)
+    subsidy_amount = sum((o.subsidy_amount or ZERO for o in orders), ZERO)
     total_quantity = 0
     for o in orders:
         for item in o.items:
@@ -41,15 +44,15 @@ def get_daily_sales(db: Session, target_date: Optional[date] = None) -> dict:
         OrderPayment.created_at >= start,
         OrderPayment.created_at <= end
     ).all()
-    paid_amount = sum(float(p.amount) for p in payments)
+    paid_amount = sum((p.amount or ZERO for p in payments), ZERO)
 
     return {
         "date": target_date.isoformat(),
         "total_quantity": total_quantity,
         "total_orders": total_orders,
-        "total_amount": Decimal(str(total_amount)),
-        "subsidy_amount": Decimal(str(subsidy_amount)),
-        "paid_amount": Decimal(str(paid_amount))
+        "total_amount": total_amount,
+        "subsidy_amount": subsidy_amount,
+        "paid_amount": paid_amount
     }
 
 
