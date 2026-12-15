@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date
@@ -67,6 +67,10 @@ async def get_old_appliance_report(
     return ResponseModel(data=result, message="获取成功")
 
 
+EXPORT_REPORT_TYPES = ("sales", "profit", "inventory", "old_appliances")
+MAX_EXPORT_DAYS = 366
+
+
 @router.post("/export")
 async def export_report(
     request: DateRangeRequest,
@@ -77,12 +81,21 @@ async def export_report(
     from fastapi.responses import StreamingResponse
     from openpyxl import Workbook
 
+    if report_type not in EXPORT_REPORT_TYPES:
+        raise HTTPException(status_code=400, detail=f"不支持的报表类型: {report_type}")
+    if request.start_date > request.end_date:
+        raise HTTPException(status_code=400, detail="开始日期不能晚于结束日期")
+    if (request.end_date - request.start_date).days >= MAX_EXPORT_DAYS:
+        raise HTTPException(status_code=400, detail=f"导出范围不能超过 {MAX_EXPORT_DAYS} 天")
+
     data = []
     filename = f"{report_type}_report"
+    date_range = f"{request.start_date.isoformat()}_{request.end_date.isoformat()}"
 
     if report_type == "sales":
-        data = [report_service.get_daily_sales(db, request.start_date)]
-        filename = f"sales_{request.start_date.isoformat()}"
+        data = report_service.get_sales_by_day(db, request.start_date, request.end_date)
+        filename = f"sales_{request.start_date.isoformat()}" if request.start_date == request.end_date \
+            else f"sales_{date_range}"
     elif report_type == "profit":
         data = [report_service.get_profit_stats(db, request.start_date, request.end_date)]
         filename = f"profit_{request.start_date.isoformat()}_{request.end_date.isoformat()}"
@@ -91,7 +104,7 @@ async def export_report(
         filename = "inventory_report"
     elif report_type == "old_appliances":
         data = report_service.get_old_appliance_report(db, request.start_date, request.end_date)
-        filename = f"old_appliances_{request.start_date.isoformat()}"
+        filename = f"old_appliances_{date_range}"
 
     if format == "csv":
         import csv

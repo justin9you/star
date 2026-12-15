@@ -56,6 +56,21 @@ def get_daily_sales(db: Session, target_date: Optional[date] = None) -> dict:
     }
 
 
+def get_sales_by_day(db: Session, start_date: date, end_date: date) -> list[dict]:
+    """按天汇总销售（每天一行，无单的日子为 0），最后附一行合计"""
+    days = [get_daily_sales(db, start_date + timedelta(days=i))
+            for i in range((end_date - start_date).days + 1)]
+    if len(days) <= 1:
+        return days
+
+    total = {"date": "合计"}
+    for key in ("total_quantity", "total_orders"):
+        total[key] = sum(d[key] for d in days)
+    for key in ("total_amount", "subsidy_amount", "paid_amount"):
+        total[key] = sum((d[key] for d in days), ZERO)
+    return days + [total]
+
+
 def get_profit_stats(db: Session, start_date: date, end_date: date) -> dict:
     """利润统计"""
     start = datetime.combine(start_date, datetime.min.time())
