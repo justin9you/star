@@ -352,6 +352,8 @@ def mark_paid(db: Session, order_id: int, user_id: int = 1) -> SalesOrder:
     order = get_order(db, order_id)
     if not order:
         raise ValueError("订单不存在")
+    if order.status == OrderStatus.CANCELLED.value:
+        raise ValueError("订单已作废，不能标记付款")
 
     order.payment_status = PaymentStatus.PAID.value
     order.updated_at = local_now()

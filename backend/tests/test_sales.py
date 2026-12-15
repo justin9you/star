@@ -290,6 +290,22 @@ class TestSalesOrder:
         detail_resp = client.get(f"/api/v1/sales/orders/{order_id}", headers=auth_headers)
         assert detail_resp.json()["data"]["payment_status"] == "已付款"
 
+    def test_mark_paid_rejects_cancelled_order(self, client, auth_headers):
+        """已作废订单不能标记已付款，付款状态保持不变"""
+        create_resp = client.post("/api/v1/sales/orders", json={
+            "customer_id": self.customer_id,
+            "items": [{"product_id": self.product_id, "quantity": 1, "unit_price": 150.00}]
+        }, headers=auth_headers)
+        order_id = create_resp.json()["data"]["id"]
+        client.post(f"/api/v1/sales/orders/{order_id}/cancel", json={"cancel_reason": "测试"}, headers=auth_headers)
+
+        response = client.post(f"/api/v1/sales/orders/{order_id}/pay", headers=auth_headers)
+
+        assert response.status_code == 400
+        assert "已作废" in response.json()["detail"]
+        detail = client.get(f"/api/v1/sales/orders/{order_id}", headers=auth_headers).json()["data"]
+        assert detail["payment_status"] == "未付款"
+
 
 class TestOldAppliance:
     """以旧换新测试"""
