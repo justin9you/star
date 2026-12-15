@@ -346,6 +346,7 @@ def get_products(db: Session, page: int = 1, page_size: int = 20,
         query = query.filter(or_(
             Product.name.contains(keyword),
             Product.qr_code.contains(keyword),
+            Product.barcode.contains(keyword),
             Product.spec.contains(keyword)
         ))
     total = query.count()
