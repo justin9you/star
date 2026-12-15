@@ -49,10 +49,6 @@ export const salesApi = {
     return request.post(`/sales/orders/${id}/cancel`, { cancel_reason: cancelReason })
   },
 
-  markPaid: async (id: number): Promise<ApiResponse> => {
-    return request.post(`/sales/orders/${id}/pay`)
-  },
-
   printOrder: async (id: number): Promise<ApiResponse> => {
     return request.get(`/sales/orders/${id}/print`)
   },

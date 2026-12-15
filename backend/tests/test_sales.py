@@ -273,36 +273,17 @@ class TestSalesOrder:
         assert detail["cancelled_at"] is not None
         assert detail["cancelled_by_name"] == "testuser"
 
-    def test_mark_paid(self, client, auth_headers):
-        """标记已付款"""
-        # 创建订单
+    def test_mark_paid_endpoint_removed(self, client, auth_headers):
+        """「标记已付款」接口已删除：它不生成付款记录，收款统一走 /payments"""
         create_resp = client.post("/api/v1/sales/orders", json={
             "customer_id": self.customer_id,
             "items": [{"product_id": self.product_id, "quantity": 1, "unit_price": 150.00}]
         }, headers=auth_headers)
         order_id = create_resp.json()["data"]["id"]
 
-        # 标记付款
-        response = client.post(f"/api/v1/sales/orders/{order_id}/pay", headers=auth_headers)
-        assert response.status_code == 200
-
-        # 验证状态 - 中文值
-        detail_resp = client.get(f"/api/v1/sales/orders/{order_id}", headers=auth_headers)
-        assert detail_resp.json()["data"]["payment_status"] == "已付款"
-
-    def test_mark_paid_rejects_cancelled_order(self, client, auth_headers):
-        """已作废订单不能标记已付款，付款状态保持不变"""
-        create_resp = client.post("/api/v1/sales/orders", json={
-            "customer_id": self.customer_id,
-            "items": [{"product_id": self.product_id, "quantity": 1, "unit_price": 150.00}]
-        }, headers=auth_headers)
-        order_id = create_resp.json()["data"]["id"]
-        client.post(f"/api/v1/sales/orders/{order_id}/cancel", json={"cancel_reason": "测试"}, headers=auth_headers)
-
         response = client.post(f"/api/v1/sales/orders/{order_id}/pay", headers=auth_headers)
 
-        assert response.status_code == 400
-        assert "已作废" in response.json()["detail"]
+        assert response.status_code in (404, 405)
         detail = client.get(f"/api/v1/sales/orders/{order_id}", headers=auth_headers).json()["data"]
         assert detail["payment_status"] == "未付款"
 

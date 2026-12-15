@@ -347,23 +347,6 @@ def cancel_order(db: Session, order_id: int, user_id: int = 1, default_warehouse
     return order
 
 
-def mark_paid(db: Session, order_id: int, user_id: int = 1) -> SalesOrder:
-    """标记已付款（兼容旧逻辑，建议使用 add_payment）"""
-    order = get_order(db, order_id)
-    if not order:
-        raise ValueError("订单不存在")
-    if order.status == OrderStatus.CANCELLED.value:
-        raise ValueError("订单已作废，不能标记付款")
-
-    order.payment_status = PaymentStatus.PAID.value
-    order.updated_at = local_now()
-    db.commit()
-    db.refresh(order)
-
-    log_operation(db, user_id, "标记付款", f"订单 {order.order_no} 已付款")
-    return order
-
-
 # ==================== 付款记录 ====================
 
 def add_payment(db: Session, order_id: int, payments: list[dict], user_id: int = 1) -> SalesOrder:

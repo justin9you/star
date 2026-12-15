@@ -226,15 +226,6 @@ async def cancel_order(order_id: int, body: Optional[dict] = Body(default=None),
         raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.post("/orders/{order_id}/pay", response_model=ResponseModel)
-async def mark_paid(order_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    try:
-        sales_service.mark_paid(db, order_id, current_user.id)
-        return ResponseModel(message="已标记为已付款")
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
-
 @router.get("/orders/{order_id}/print")
 async def print_order(order_id: int, db: Session = Depends(get_db)):
     from app.config import settings as app_settings
