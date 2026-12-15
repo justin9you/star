@@ -272,7 +272,8 @@ def delete_warehouse(db: Session, warehouse_id: int, user_id: int = 1) -> None:
 
 def create_product(db: Session, name: str, brand_id: int, category_id: int,
                    purchase_price, sale_price, unit: str = "台",
-                   spec: Optional[str] = None, remark: Optional[str] = None, user_id: int = 1) -> Product:
+                   spec: Optional[str] = None, remark: Optional[str] = None, user_id: int = 1,
+                   barcode: Optional[str] = None) -> Product:
     brand = get_brand(db, brand_id)
     if not brand:
         raise ValueError("品牌不存在")
@@ -283,7 +284,7 @@ def create_product(db: Session, name: str, brand_id: int, category_id: int,
     product = Product(
         name=name, brand_id=brand_id, category_id=category_id,
         spec=spec, purchase_price=purchase_price, sale_price=sale_price,
-        unit=unit, remark=remark
+        unit=unit, remark=remark, barcode=(barcode or "").strip() or None
     )
     db.add(product)
     db.commit()

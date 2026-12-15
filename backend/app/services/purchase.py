@@ -1,4 +1,4 @@
-from datetime import datetime, date
+from datetime import datetime, date, time, timedelta
 from typing import Optional
 from sqlalchemy.orm import Session
 from decimal import Decimal
@@ -105,7 +105,7 @@ def create_purchase_order(db: Session, warehouse_id: int, items: list[dict],
 
 def get_purchase_orders(db: Session, page: int = 1, page_size: int = 20,
                         order_no: Optional[str] = None, status: Optional[str] = None,
-                        start_date: Optional[str] = None, end_date: Optional[str] = None) -> tuple[list[PurchaseOrder], int]:
+                        start_date: Optional[date] = None, end_date: Optional[date] = None) -> tuple[list[PurchaseOrder], int]:
     """进货单列表查询"""
     query = db.query(PurchaseOrder)
 
@@ -114,9 +114,10 @@ def get_purchase_orders(db: Session, page: int = 1, page_size: int = 20,
     if status:
         query = query.filter(PurchaseOrder.status == status)
     if start_date:
-        query = query.filter(PurchaseOrder.created_at >= start_date)
+        query = query.filter(PurchaseOrder.created_at >= datetime.combine(start_date, time.min))
     if end_date:
-        query = query.filter(PurchaseOrder.created_at < end_date)
+        # 结束日包含当天：取次日零点作为开区间上界
+        query = query.filter(PurchaseOrder.created_at < datetime.combine(end_date + timedelta(days=1), time.min))
 
     total = query.count()
     items = query.order_by(PurchaseOrder.id.desc()).offset((page - 1) * page_size).limit(page_size).all()

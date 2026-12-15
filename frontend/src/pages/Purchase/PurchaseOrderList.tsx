@@ -19,7 +19,7 @@ export default function PurchaseOrderList() {
 
   useEffect(() => {
     loadOrders()
-  }, [page, statusFilter])
+  }, [page, statusFilter, dateRange])
 
   const loadOrders = async () => {
     setLoading(true)
@@ -152,7 +152,6 @@ export default function PurchaseOrderList() {
                 setDateRange(undefined)
               }
               setPage(1)
-              setTimeout(loadOrders, 0)
             }}
           />
         </Space>

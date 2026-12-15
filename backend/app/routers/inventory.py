@@ -183,7 +183,8 @@ async def create_product(product: ProductCreate, db: Session = Depends(get_db), 
     try:
         result = inventory_service.create_product(db, product.name, product.brand_id, product.category_id,
                                                    product.purchase_price, product.sale_price, product.unit or "台",
-                                                   product.spec, product.remark, current_user.id)
+                                                   product.spec, product.remark, current_user.id,
+                                                   barcode=product.barcode)
         return ResponseModel(data={"id": result.id, "name": result.name, "qr_code": result.qr_code}, message="商品创建成功")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

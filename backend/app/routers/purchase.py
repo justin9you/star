@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
+from datetime import date
 from typing import Optional
 
 from app.database import get_db
@@ -35,8 +36,8 @@ async def list_orders(
     page_size: int = Query(20, ge=1, le=100),
     order_no: Optional[str] = None,
     status: Optional[str] = None,
-    start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
     db: Session = Depends(get_db)
 ):
     items, total = purchase_service.get_purchase_orders(db, page, page_size, order_no, status, start_date, end_date)
