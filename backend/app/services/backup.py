@@ -1,5 +1,6 @@
 import os
 import shutil
+import sqlite3
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -37,6 +38,54 @@ def resolve_backup_path(filename: str) -> Path:
     if path.parent != backup_dir:
         raise ValueError(f"非法的备份文件名: {filename}")
     return path
+
+
+SQLITE_HEADER = b"SQLite format 3\x00"
+# 只要求历代版本都有的核心表；后来新增的表由启动时的 init_db 补建，不在此强求
+REQUIRED_TABLES = frozenset({"users", "products", "inventory", "warehouses", "sales_orders", "sales_order_items"})
+
+
+def validate_backup_file(path: Path) -> None:
+    """确认文件是本系统可用的 SQLite 数据库，否则抛 ValueError 说明原因。
+
+    依次检查：SQLite 文件头、完整性、核心表齐全、至少一个用户（否则恢复后无法登录）。
+    """
+    with path.open("rb") as f:
+        if f.read(len(SQLITE_HEADER)) != SQLITE_HEADER:
+            raise ValueError("不是有效的数据库备份文件")
+
+    try:
+        conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+    except sqlite3.Error as e:
+        raise ValueError(f"无法打开备份文件: {e}") from e
+    try:
+        check = conn.execute("PRAGMA quick_check").fetchone()
+        if not check or check[0] != "ok":
+            raise ValueError("备份文件已损坏，完整性检查未通过")
+        tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        missing = REQUIRED_TABLES - tables
+        if missing:
+            raise ValueError(f"备份文件缺少必要的数据表: {', '.join(sorted(missing))}，不是本系统的备份")
+        if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
+            raise ValueError("备份中没有任何用户，恢复后将无法登录")
+    except sqlite3.DatabaseError as e:
+        raise ValueError(f"备份文件已损坏: {e}") from e
+    finally:
+        conn.close()
+
+
+def save_uploaded_backup(filename: str, content: bytes) -> Path:
+    """校验通过后才落盘；先写临时文件，避免无效上传覆盖同名的已有备份"""
+    target = resolve_backup_path(filename)
+    tmp = target.with_name(target.name + ".uploading")
+    tmp.write_bytes(content)
+    try:
+        validate_backup_file(tmp)
+    except ValueError:
+        tmp.unlink(missing_ok=True)
+        raise
+    os.replace(tmp, target)
+    return target
 
 
 def create_backup(filename: Optional[str] = None) -> dict:
@@ -87,6 +136,9 @@ def restore_backup(filename: str) -> dict:
 
     if not backup_path.exists():
         raise ValueError(f"备份文件不存在: {filename}")
+
+    # 先校验再动当前数据库，无效文件不得覆盖
+    validate_backup_file(backup_path)
 
     db_path = Path(settings.DATABASE_PATH)
 

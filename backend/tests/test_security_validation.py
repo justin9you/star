@@ -3,7 +3,6 @@ import io
 
 import pytest
 
-from app.config import settings
 from app.models.inventory import Inventory
 from app.models.sales_order import SalesOrder
 
@@ -11,18 +10,6 @@ API = "/api/v1"
 
 
 # ==================== 备份路径穿越 ====================
-@pytest.fixture
-def backup_env(tmp_path, monkeypatch):
-    """把备份目录和数据库路径指向临时目录，避免碰真实数据"""
-    backup_dir = tmp_path / "backups"
-    db_path = tmp_path / "data" / "app.db"
-    db_path.parent.mkdir()
-    db_path.write_bytes(b"ORIGINAL_DB")
-    monkeypatch.setattr(settings, "BACKUP_DIR", str(backup_dir))
-    monkeypatch.setattr(settings, "DATABASE_PATH", str(db_path))
-    return tmp_path, backup_dir, db_path
-
-
 class TestBackupPathTraversal:
 
     @pytest.mark.parametrize("filename", ["../evil.db", "..\\evil.db", "sub/evil.db", "evil.txt"])
@@ -37,15 +24,15 @@ class TestBackupPathTraversal:
         assert not (tmp_path / "evil.db").exists()
         assert not (tmp_path / "evil.txt").exists()
 
-    def test_upload_accepts_plain_db_filename(self, client, auth_headers, backup_env):
+    def test_upload_accepts_plain_db_filename(self, client, auth_headers, backup_env, valid_backup_bytes):
         _, backup_dir, _ = backup_env
         resp = client.post(
             f"{API}/backup/upload",
-            files={"file": ("ok.db", io.BytesIO(b"payload"), "application/octet-stream")},
+            files={"file": ("ok.db", io.BytesIO(valid_backup_bytes), "application/octet-stream")},
             headers=auth_headers,
         )
         assert resp.status_code == 200
-        assert (backup_dir / "ok.db").read_bytes() == b"payload"
+        assert (backup_dir / "ok.db").read_bytes() == valid_backup_bytes
 
     @pytest.mark.parametrize("filename", ["../escaped.db", "sub/escaped.db", "escaped.txt"])
     def test_create_rejects_unsafe_filename(self, client, auth_headers, backup_env, filename):

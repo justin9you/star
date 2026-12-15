@@ -92,3 +92,47 @@ def auth_token(client, test_user):
 def auth_headers(auth_token):
     """Get authentication headers"""
     return {"Authorization": f"Bearer {auth_token}"}
+
+
+# ==================== 备份相关夹具 ====================
+@pytest.fixture
+def backup_env(tmp_path, monkeypatch):
+    """把备份目录和数据库路径指向临时目录，避免碰真实数据"""
+    from app.config import settings
+
+    backup_dir = tmp_path / "backups"
+    db_path = tmp_path / "data" / "app.db"
+    db_path.parent.mkdir()
+    db_path.write_bytes(b"ORIGINAL_DB")
+    monkeypatch.setattr(settings, "BACKUP_DIR", str(backup_dir))
+    monkeypatch.setattr(settings, "DATABASE_PATH", str(db_path))
+    return tmp_path, backup_dir, db_path
+
+
+def make_sqlite_backup(path, tables=None, users=1):
+    """生成一个 SQLite 备份文件：默认含核心表和 1 个用户"""
+    import sqlite3
+
+    if tables is None:
+        tables = ["users", "products", "inventory", "warehouses", "sales_orders", "sales_order_items"]
+    conn = sqlite3.connect(path)
+    try:
+        for t in tables:
+            conn.execute(f"CREATE TABLE {t} (id INTEGER PRIMARY KEY)")
+        if "users" in tables:
+            conn.executemany("INSERT INTO users (id) VALUES (?)", [(i + 1,) for i in range(users)])
+        conn.commit()
+    finally:
+        conn.close()
+    return path
+
+
+@pytest.fixture
+def make_backup():
+    """返回 make_sqlite_backup，测试模块不必 import conftest"""
+    return make_sqlite_backup
+
+
+@pytest.fixture
+def valid_backup_bytes(tmp_path):
+    return make_sqlite_backup(tmp_path / "valid_src.db").read_bytes()

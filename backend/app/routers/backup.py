@@ -66,13 +66,11 @@ async def upload_backup(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user)
 ):
+    content = await file.read()
     try:
-        file_path = backup_service.resolve_backup_path(file.filename)
+        file_path = backup_service.save_uploaded_backup(file.filename, content)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-
-    content = await file.read()
-    file_path.write_bytes(content)
 
     return ResponseModel(data={"filename": file_path.name, "size": len(content)}, message="备份上传成功")
 
