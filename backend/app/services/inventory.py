@@ -476,11 +476,12 @@ def stock_in(db: Session, product_id: int, warehouse_id: int, quantity: int,
 
 
 def stock_out(db: Session, product_id: int, warehouse_id: int, quantity: int,
-              user_id: int = 1, is_gift: bool = False, reason: str = "销售出库",
+              user_id: int = 1, reason: str = "销售出库",
               commit: bool = True) -> Inventory:
-    """出库操作，正常出库优先消耗搭送库存，作废出库按 is_gift 精确扣减
+    """销售出库：优先消耗搭送库存，再扣正常库存
 
     commit=False 时不提交事务，供编排函数在同一事务内统一提交，保证原子性。
+    撤销进货入库请用 reverse_stock_in，它按入库时的库存池原路扣回。
     """
     if quantity <= 0:
         raise ValueError("出库数量必须大于0")
@@ -496,24 +497,13 @@ def stock_out(db: Session, product_id: int, warehouse_id: int, quantity: int,
     before_quantity = inv.quantity
     before_gift = inv.gift_quantity
 
-    if is_gift:
-        # 作废进货单时精确扣减搭送池
-        if (inv.gift_quantity or 0) < quantity:
-            raise ValueError(f"搭送库存不足: 当前搭送库存 {inv.gift_quantity or 0}，需要 {quantity}")
-        inv.gift_quantity -= quantity
-    else:
-        # 正常出库：先扣搭送库存，再扣正常库存
-        total_available = inv.quantity + (inv.gift_quantity or 0)
-        if total_available < quantity:
-            raise ValueError(f"库存不足: 当前总库存 {total_available}，需要 {quantity}")
+    total_available = inv.quantity + (inv.gift_quantity or 0)
+    if total_available < quantity:
+        raise ValueError(f"库存不足: 当前总库存 {total_available}，需要 {quantity}")
 
-        remaining = quantity
-        if (inv.gift_quantity or 0) > 0:
-            consume_gift = min(inv.gift_quantity or 0, remaining)
-            inv.gift_quantity -= consume_gift
-            remaining -= consume_gift
-        if remaining > 0:
-            inv.quantity -= remaining
+    consume_gift = min(inv.gift_quantity or 0, quantity)
+    inv.gift_quantity = (inv.gift_quantity or 0) - consume_gift
+    inv.quantity -= quantity - consume_gift
 
     inv.updated_at = datetime.utcnow()
     if commit:
@@ -528,6 +518,54 @@ def stock_out(db: Session, product_id: int, warehouse_id: int, quantity: int,
                   f"商品 {product.name if product else product_id} 从 {warehouse.name if warehouse else warehouse_id} 出库 {quantity}",
                   before_data={"quantity": before_quantity, "gift_quantity": before_gift},
                   after_data={"quantity": inv.quantity, "gift_quantity": inv.gift_quantity},
+                  commit=commit)
+    return inv
+
+
+def reverse_stock_in(db: Session, product_id: int, warehouse_id: int, quantity: int,
+                     is_gift: bool, user_id: int = 1, reason: str = "撤销入库",
+                     commit: bool = True) -> Inventory:
+    """撤销一笔入库（如作废进货单）：先扣回入库时所在的库存池，不够再从另一个池补
+
+    正常入库扣正常库存，搭送入库扣搭送库存；若该池已被销售消耗，只要总库存够，
+    差额从另一个池扣，避免总量足够却无法作废。
+    """
+    if quantity <= 0:
+        raise ValueError("出库数量必须大于0")
+
+    inv = db.query(Inventory).filter(
+        Inventory.product_id == product_id,
+        Inventory.warehouse_id == warehouse_id
+    ).first()
+    if not inv:
+        raise ValueError("库存记录不存在")
+
+    normal = inv.quantity or 0
+    gift = inv.gift_quantity or 0
+    if normal + gift < quantity:
+        raise ValueError(f"库存不足: 当前总库存 {normal + gift}，需要扣回 {quantity}")
+
+    own, other = (gift, normal) if is_gift else (normal, gift)
+    from_own = min(own, quantity)
+    own, other = own - from_own, other - (quantity - from_own)
+    new_normal, new_gift = (other, own) if is_gift else (own, other)
+
+    before = {"quantity": normal, "gift_quantity": gift}
+    inv.quantity, inv.gift_quantity = new_normal, new_gift
+    inv.updated_at = datetime.utcnow()
+    if commit:
+        db.commit()
+        db.refresh(inv)
+    else:
+        db.flush()
+
+    product = get_product(db, product_id)
+    warehouse = get_warehouse(db, warehouse_id)
+    log_operation(db, user_id, reason,
+                  f"商品 {product.name if product else product_id} 从 {warehouse.name if warehouse else warehouse_id} "
+                  f"扣回{'搭送' if is_gift else ''}入库 {quantity}",
+                  before_data=before,
+                  after_data={"quantity": new_normal, "gift_quantity": new_gift},
                   commit=commit)
     return inv
 

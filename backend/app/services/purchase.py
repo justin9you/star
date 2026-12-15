@@ -142,15 +142,15 @@ def cancel_purchase_order(db: Session, order_id: int, user_id: int = 1) -> Purch
     if order.status == PurchaseOrderStatus.CANCELLED.value:
         raise ValueError("进货单已作废")
 
-    # 反向出库
+    # 按明细原路扣回：正常扣正常库存、搭送扣搭送库存
     for item in order.items:
-        inventory_service.stock_out(
+        inventory_service.reverse_stock_in(
             db,
             item.product_id,
             order.warehouse_id,
             item.quantity,
-            user_id,
             is_gift=item.is_gift,
+            user_id=user_id,
             reason=f"作废进货单-{order.order_no}",
             commit=False
         )
