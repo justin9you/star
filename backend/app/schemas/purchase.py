@@ -1,13 +1,14 @@
 from datetime import datetime
 from typing import Optional, List
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from decimal import Decimal
 
 
 class PurchaseOrderItemCreate(BaseModel):
     product_id: int
-    quantity: int
-    unit_price: Optional[Decimal] = None
+    quantity: int = Field(gt=0)
+    # 不传时取商品当前进价；传 0 表示 0 元进货，按 0 记账
+    unit_price: Optional[Decimal] = Field(default=None, ge=0)
     is_gift: bool = False
 
 
@@ -28,7 +29,7 @@ class PurchaseOrderItemResponse(BaseModel):
 
 class PurchaseOrderCreate(BaseModel):
     warehouse_id: int
-    items: List[PurchaseOrderItemCreate]
+    items: List[PurchaseOrderItemCreate] = Field(min_length=1)
     supplier_name: Optional[str] = None
     supplier_phone: Optional[str] = None
     remark: Optional[str] = None

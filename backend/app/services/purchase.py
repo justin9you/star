@@ -16,6 +16,13 @@ def generate_purchase_order_no(db: Session) -> str:
     return f"{prefix}{count + 1:04d}"
 
 
+def _resolve_unit_price(unit_price, product) -> Decimal:
+    """未填单价时取商品当前进价；填了 0 就按 0，不能用 or 把 0 当成未填"""
+    if unit_price is None:
+        return Decimal(str(product.purchase_price or 0))
+    return Decimal(str(unit_price))
+
+
 def create_purchase_order(db: Session, warehouse_id: int, items: list[dict],
                           supplier_name: Optional[str] = None,
                           supplier_phone: Optional[str] = None,
@@ -40,7 +47,9 @@ def create_purchase_order(db: Session, warehouse_id: int, items: list[dict],
             raise ValueError(f"商品不存在: {item['product_id']}")
 
         is_gift = item.get("is_gift", False)
-        unit_price = Decimal("0") if is_gift else Decimal(str(item.get("unit_price") or product.purchase_price or 0))
+        unit_price = Decimal("0") if is_gift else _resolve_unit_price(item.get("unit_price"), product)
+        if unit_price < 0:
+            raise ValueError(f"进货单价不能为负数: {product.name}")
         quantity = item["quantity"]
         subtotal = unit_price * quantity
 
@@ -82,13 +91,14 @@ def create_purchase_order(db: Session, warehouse_id: int, items: list[dict],
         db_item = PurchaseOrderItem(order_id=db_order.id, **item_data)
         db.add(db_item)
 
-        # 入库
+        # 入库；搭送和 0 元进货不改商品进价，避免后续销售成本按 0 计算
+        updates_cost = not item_data["is_gift"] and item_data["unit_price"] > 0
         inventory_service.stock_in(
             db,
             item_data["product_id"],
             warehouse_id,
             item_data["quantity"],
-            item_data["unit_price"] if not item_data["is_gift"] else None,
+            item_data["unit_price"] if updates_cost else None,
             user_id,
             is_gift=item_data["is_gift"],
             reason=f"采购入库-{order_no}",
