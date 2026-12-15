@@ -92,7 +92,6 @@ export default function Login() {
           onFinish={handleSubmit}
           autoComplete="off"
           size="large"
-          initialValues={{ username: 'admin', password: 'changeme' }}
         >
           <Form.Item
             name="username"
