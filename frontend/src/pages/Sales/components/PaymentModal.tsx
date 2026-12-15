@@ -3,6 +3,7 @@ import { Modal, Select, InputNumber, Button, Input, Tag, message } from 'antd'
 import { PlusOutlined, DeleteOutlined } from '@ant-design/icons'
 import { salesApi } from '../../../services/salesApi'
 import { PAYMENT_METHODS } from '../../../types/sales'
+import { toCents } from '../../../utils/money'
 
 interface PaymentItem {
   payment_method: string
@@ -47,9 +48,12 @@ export default function PaymentModal({ open, orderId, finalAmount, onSuccess, on
     }
   }
 
-  const totalNew = payments.reduce((sum, p) => sum + (p.amount || 0), 0)
-  const remaining = finalAmount - existingTotal
-  const isValid = !loadFailed && totalNew > 0 && totalNew <= remaining
+  // 金额比较一律按「分」做整数运算，浮点相减会让“收全款”被误判为超额
+  const totalNewCents = payments.reduce((sum, p) => sum + toCents(p.amount), 0)
+  const remainingCents = toCents(finalAmount) - toCents(existingTotal)
+  const totalNew = totalNewCents / 100
+  const remaining = remainingCents / 100
+  const isValid = !loadFailed && totalNewCents > 0 && totalNewCents <= remainingCents
 
   const addPayment = () => {
     setPayments([...payments, { payment_method: '现金', amount: 0, remark: '' }])
@@ -71,7 +75,7 @@ export default function PaymentModal({ open, orderId, finalAmount, onSuccess, on
   const fillRemaining = () => {
     setPayments([{
       payment_method: payments[0]?.payment_method || '现金',
-      amount: Number(remaining.toFixed(2)),
+      amount: remaining,
       remark: payments[0]?.remark || '',
     }])
   }

@@ -7,6 +7,7 @@ import { salesApi } from '../../services/salesApi'
 import type { SalesOrder, SalesOrderItem } from '../../types/sales'
 import PaymentModal from './components/PaymentModal'
 import { MAX_LEN } from '../../constants/formLimits'
+import { amountToChinese } from '../../utils/money'
 
 const PAYMENT_STATUS_MAP: Record<string, { color: string; text: string }> = {
   '未付款': { color: 'red', text: '未付款' },
@@ -17,53 +18,6 @@ const PAYMENT_STATUS_MAP: Record<string, { color: string; text: string }> = {
 const ORDER_STATUS_MAP: Record<string, { color: string; text: string }> = {
   '有效': { color: 'blue', text: '正常' },
   '已作废': { color: 'default', text: '已作废' },
-}
-
-// 数字转大写金额
-function numberToChinese(n: number): string {
-  const fraction = ['角', '分']
-  const digit = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖']
-  const unit = [['元', '万', '亿'], ['', '拾', '佰', '仟']]
-
-  n = Math.abs(n)
-
-  // 处理小数部分
-  let s = ''
-  for (let i = 0; i < fraction.length; i++) {
-    const decimalPart = Math.floor(n * 10 * Math.pow(10, i)) % 10
-    if (decimalPart > 0) {
-      s += digit[decimalPart] + fraction[i]
-    }
-  }
-
-  // 处理整数部分
-  let integerPart = Math.floor(n)
-  if (integerPart === 0) {
-    return s ? '零' + s : '零元整'
-  }
-
-  let p = ''
-  for (let i = 0; i < unit[0].length && integerPart > 0; i++) {
-    let str = ''
-    for (let j = 0; j < unit[1].length && integerPart > 0; j++) {
-      str = digit[integerPart % 10] + unit[1][j] + str
-      integerPart = Math.floor(integerPart / 10)
-    }
-    str = str.replace(/零./g, '').replace(/零+/g, '零')
-    if (str.indexOf('零') === 0) {
-      str = str.substring(1)
-    }
-    p = str + unit[0][i] + p
-  }
-
-  p = p.replace(/零+/g, '零').replace(/零元/g, '元').replace(/零$/, '')
-  if (s) {
-    p += s
-  } else {
-    p += '整'
-  }
-
-  return p
 }
 
 export default function OrderList() {
@@ -284,7 +238,7 @@ export default function OrderList() {
       <div class="grand"><span class="lbl">客户实付</span><span class="amt">¥${Number(d.final_amount).toFixed(2)}</span></div>
     </div>
   </div>
-  <div class="cn">大写金额：<b>${numberToChinese(Number(d.final_amount) || 0)}</b></div>
+  <div class="cn">大写金额：<b>${amountToChinese(d.final_amount)}</b></div>
 
   ${oldItems.length > 0 ? `
   <div class="sec-title">以旧换新</div>
