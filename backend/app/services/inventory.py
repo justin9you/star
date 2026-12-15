@@ -370,6 +370,12 @@ def is_product_active(product: Product) -> bool:
     return product.status is not False
 
 
+def get_sellable_stock(db: Session, product_id: int) -> int:
+    """可售库存：所有仓库的正常库存 + 搭送库存，扫码与开单共用同一口径"""
+    records = db.query(Inventory).filter(Inventory.product_id == product_id).all()
+    return sum((inv.quantity or 0) + (inv.gift_quantity or 0) for inv in records)
+
+
 def get_product_by_code(db: Session, code: str) -> Optional[dict]:
     """根据二维码或条形码查询商品，返回商品信息和库存"""
     product = db.query(Product).filter(
@@ -379,12 +385,7 @@ def get_product_by_code(db: Session, code: str) -> Optional[dict]:
     if not product:
         return None
 
-    # 查询总库存
-    inventory_records = db.query(Inventory).filter(
-        Inventory.product_id == product.id
-    ).all()
-
-    total_quantity = sum(inv.quantity for inv in inventory_records)
+    total_quantity = get_sellable_stock(db, product.id)
 
     brand = get_brand(db, product.brand_id)
     category = get_category(db, product.category_id)

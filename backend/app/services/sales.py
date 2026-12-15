@@ -122,10 +122,7 @@ def create_order(db: Session, customer_id: int, items: list[dict],
             raise ValueError(f"商品 {product.name} 已停用，不能销售")
 
         # 检查总库存（跨所有仓库）
-        all_inv = db.query(inventory_service.Inventory).filter(
-            inventory_service.Inventory.product_id == product_id
-        ).all()
-        total_available = sum((inv.quantity or 0) + (inv.gift_quantity or 0) for inv in all_inv)
+        total_available = inventory_service.get_sellable_stock(db, product_id)
         if total_available < requested:
             raise ValueError(f"商品 {product.name} 库存不足（总库存 {total_available}，本单需要 {requested}）")
 
