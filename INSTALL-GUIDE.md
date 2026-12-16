@@ -164,7 +164,7 @@ git clone https://github.com/justin9you/star.git
 2. 找到 `.env.example` 文件
 3. 复制一份，重命名为 `.env`（去掉 `.example` 后缀）
 
-### 步骤 2：编辑环境变量（可选）
+### 步骤 2：编辑环境变量（必须修改密码和密钥）
 
 用记事本打开 `.env` 文件，可以根据需要修改以下配置：
 
@@ -174,8 +174,10 @@ DATABASE_PATH=./backend/data/yaxing.db
 
 # 认证配置
 ADMIN_USERNAME=admin
-ADMIN_PASSWORD=changeme    # 建议修改为复杂密码
-JWT_SECRET=your-jwt-secret-here    # 建议修改为随机字符串
+# 初始登录密码：首次启动前改成自己的密码，之后只能在系统设置页修改
+ADMIN_PASSWORD=change-this-password
+# 登录密钥：改成一串足够长的随机字符
+JWT_SECRET=change-this-to-a-long-random-string
 JWT_EXPIRES_IN=604800
 
 # API 配置
@@ -316,7 +318,7 @@ pnpm install
 ### 默认登录账号
 
 - 用户名：`admin`
-- 密码：`changeme`
+- 密码：首次启动前在 `.env` 中设置的 `ADMIN_PASSWORD`
 
 ---
 
@@ -415,7 +417,7 @@ pnpm install
 
 **解决方法**：
 1. 确保数据库已初始化
-2. 使用默认账号：`admin` / `changeme`
+2. 使用账号 `admin`，密码为首次启动前在 `.env` 中设置的 `ADMIN_PASSWORD`（在设置页改过密码的，用改后的密码）
 3. 如需重置密码，删除数据库文件重新初始化
 
 ### Q8：打印功能不工作
@@ -499,7 +501,7 @@ start http://localhost:8082
 echo === 系统已启动 ===
 echo 后端地址: http://127.0.0.1:8001
 echo 前端地址: http://localhost:8082
-echo 默认账号: admin / changeme
+echo 登录账号: admin，初始密码见 .env 中的 ADMIN_PASSWORD
 echo.
 echo 关闭此窗口不会停止服务，请手动关闭后端和前端窗口
 pause
