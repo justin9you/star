@@ -42,7 +42,7 @@ export default function InventoryReport() {
       // 快速切换仓库时，只采用最后一次查询的结果
       if (res.data && requestId === latestRequest.current) setReportData(res.data as InventoryReportItem[])
     } catch {
-      message.error('加载数据失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     } finally {
       if (requestId === latestRequest.current) setLoading(false)
     }
@@ -60,7 +60,7 @@ export default function InventoryReport() {
       window.URL.revokeObjectURL(url)
       message.success('导出成功')
     } catch {
-      message.error('导出失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     }
   }
 

@@ -95,11 +95,9 @@ export default function PaymentModal({ open, orderId, finalAmount, onSuccess, on
     setLoading(true)
     try {
       await salesApi.addPayment(orderId, validPayments)
-      message.success('付款成功')
       onSuccess()
-    } catch (e: unknown) {
-      const err = e as { response?: { data?: { detail?: string } } }
-      message.error(err?.response?.data?.detail || '付款失败')
+    } catch {
+      // 失败原因由 api.ts 统一提示
     } finally {
       setLoading(false)
     }

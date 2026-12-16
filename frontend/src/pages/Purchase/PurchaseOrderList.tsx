@@ -66,7 +66,7 @@ export default function PurchaseOrderList() {
           message.success('进货单已作废')
           loadOrders()
         } catch {
-          message.error('作废失败')
+          // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
         }
       },
     })

@@ -62,7 +62,7 @@ export default function CustomerManagement() {
       message.success('删除成功')
       loadCustomers()
     } catch {
-      message.error('删除失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     }
   }
 
@@ -103,7 +103,7 @@ export default function CustomerManagement() {
       setModalOpen(false)
       loadCustomers()
     } catch {
-      message.error('操作失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     }
   }
 

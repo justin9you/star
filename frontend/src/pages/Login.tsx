@@ -33,10 +33,8 @@ export default function Login() {
       setToken(result.access_token)
       message.success('登录成功')
       navigate('/dashboard')
-    } catch (error: unknown) {
-      if (!error || typeof error !== 'object' || !('response' in error)) {
-        message.error('网络连接失败，请检查服务器是否启动')
-      }
+    } catch {
+      // 密码错误、连不上服务器等原因由 api.ts 统一提示
     } finally {
       setLoading(false)
     }

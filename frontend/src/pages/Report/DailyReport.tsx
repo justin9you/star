@@ -64,7 +64,7 @@ export default function DailyReport() {
       if (salesRes.data) setDailySales(salesRes.data as DailySales)
       if (profitRes.data) setProfitStats(parseProfitStats(profitRes.data))
     } catch {
-      message.error('加载数据失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     }
   }
 
@@ -76,7 +76,7 @@ export default function DailyReport() {
       const topRes = await reportApi.getTopProducts(10, start, end)
       if (topRes.data) setTopProducts(topRes.data as TopProduct[])
     } catch {
-      message.error('加载热销商品失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     } finally {
       setTopLoading(false)
     }
@@ -94,7 +94,7 @@ export default function DailyReport() {
       window.URL.revokeObjectURL(url)
       message.success('导出成功')
     } catch {
-      message.error('导出失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     }
   }
 

@@ -57,7 +57,7 @@ export default function CategoryManagement() {
       message.success('删除成功')
       loadCategories()
     } catch {
-      message.error('删除失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     }
   }
 
@@ -75,7 +75,7 @@ export default function CategoryManagement() {
       setModalOpen(false)
       loadCategories()
     } catch {
-      message.error('操作失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     }
   }
 

@@ -57,7 +57,7 @@ export default function InventoryList() {
       setStockInOpen(false)
       loadInventory()
     } catch {
-      message.error('入库失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     }
   }
 

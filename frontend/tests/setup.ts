@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom'
 import { vi, beforeEach } from 'vitest'
+import '../src/utils/antdReact19' // 与 main.tsx 一致，否则测试里看不到 message 提示
 
 // Mock matchMedia for Ant Design
 Object.defineProperty(window, 'matchMedia', {

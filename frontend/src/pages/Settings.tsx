@@ -43,7 +43,7 @@ export default function Settings() {
       const res = await backupApi.list()
       setBackups(res.data || [])
     } catch {
-      message.error('获取备份列表失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     } finally {
       setBackupLoading(false)
     }
@@ -83,7 +83,7 @@ export default function Settings() {
       message.success('备份成功')
       loadBackups()
     } catch {
-      message.error('备份失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     } finally {
       setCreating(false)
     }
@@ -105,7 +105,7 @@ export default function Settings() {
       logout()
       navigate('/login')
     } catch {
-      message.error('恢复失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     } finally {
       setRestoring(false)
     }
@@ -117,7 +117,7 @@ export default function Settings() {
       message.success('已删除')
       loadBackups()
     } catch {
-      message.error('删除失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     }
   }
 
@@ -131,7 +131,7 @@ export default function Settings() {
       a.click()
       URL.revokeObjectURL(url)
     } catch {
-      message.error('下载失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     }
   }
 
