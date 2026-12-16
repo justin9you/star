@@ -3,6 +3,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 from decimal import Decimal
 
+from app.models.product import Product
 from app.models.purchase_order import PurchaseOrder, PurchaseOrderItem, PurchaseOrderStatus
 from app.services import inventory as inventory_service
 from app.services.log import log_operation
@@ -90,11 +91,15 @@ def create_purchase_order(db: Session, warehouse_id: int, items: list[dict],
     db.flush()
 
     for item_data in order_items:
-        db_item = PurchaseOrderItem(order_id=db_order.id, **item_data)
-        db.add(db_item)
-
         # 入库；搭送和 0 元进货不改商品进价，避免后续销售成本按 0 计算
         updates_cost = not item_data["is_gift"] and item_data["unit_price"] > 0
+        product = inventory_service.get_product(db, item_data["product_id"])
+        db_item = PurchaseOrderItem(
+            order_id=db_order.id, **item_data,
+            previous_purchase_price=product.purchase_price if updates_cost else None
+        )
+        db.add(db_item)
+
         inventory_service.stock_in(
             db,
             item_data["product_id"],
@@ -146,8 +151,50 @@ def get_purchase_order_by_no(db: Session, order_no: str) -> Optional[PurchaseOrd
     return db.query(PurchaseOrder).filter(PurchaseOrder.order_no == order_no).first()
 
 
-def cancel_purchase_order(db: Session, order_id: int, user_id: int = 1) -> PurchaseOrder:
-    """作废进货单 - 反向出库"""
+def _next_price_setting_item(db: Session, item: PurchaseOrderItem) -> Optional[PurchaseOrderItem]:
+    """同一商品在这张单之后、下一条改过进价且未作废的进货明细"""
+    return db.query(PurchaseOrderItem).join(PurchaseOrder).filter(
+        PurchaseOrderItem.product_id == item.product_id,
+        PurchaseOrderItem.id > item.id,
+        PurchaseOrderItem.order_id != item.order_id,
+        PurchaseOrderItem.is_gift.is_(False),
+        PurchaseOrderItem.unit_price > 0,
+        PurchaseOrder.status == PurchaseOrderStatus.COMPLETED.value
+    ).order_by(PurchaseOrderItem.id).first()
+
+
+def _restore_purchase_prices(db: Session, order: PurchaseOrder) -> dict[str, list[str]]:
+    """作废时把商品进价恢复成进货前的，返回已恢复和没有记录（升级前的旧单）的商品名
+
+    之后又进过货或手动改过价的，以后来的为准，不覆盖。
+    """
+    restored, unknown = [], []
+    # 同一商品在一张单里可能有多条，从后往前逐条撤销
+    for item in sorted(order.items, key=lambda i: i.id, reverse=True):
+        if item.is_gift or item.unit_price <= 0:
+            continue
+
+        later = _next_price_setting_item(db, item)
+        if later:
+            # 后一张单记的「进货前进价」来自本单，改成更早的，免得它作废时恢复成本单的价格
+            if later.previous_purchase_price == item.unit_price:
+                later.previous_purchase_price = item.previous_purchase_price
+            continue
+
+        product = db.query(Product).filter(Product.id == item.product_id).first()
+        if not product or product.purchase_price != item.unit_price:
+            continue
+        if item.previous_purchase_price is None:
+            unknown.append(product.name)
+        elif item.previous_purchase_price != product.purchase_price:
+            product.purchase_price = item.previous_purchase_price
+            restored.append(product.name)
+
+    return {"price_restored": list(dict.fromkeys(restored)), "price_unknown": list(dict.fromkeys(unknown))}
+
+
+def cancel_purchase_order(db: Session, order_id: int, user_id: int = 1) -> tuple[PurchaseOrder, dict[str, list[str]]]:
+    """作废进货单 - 反向出库，并恢复商品进价；返回进货单和进价恢复结果"""
     order = get_purchase_order(db, order_id)
     if not order:
         raise ValueError("进货单不存在")
@@ -167,11 +214,13 @@ def cancel_purchase_order(db: Session, order_id: int, user_id: int = 1) -> Purch
             commit=False
         )
 
+    price_result = _restore_purchase_prices(db, order)
+
     order.status = PurchaseOrderStatus.CANCELLED.value
     order.updated_at = local_now()
     log_operation(db, user_id, "作废进货单", f"作废进货单: {order.order_no}",
                   before_data={"status": PurchaseOrderStatus.COMPLETED.value},
-                  after_data={"status": PurchaseOrderStatus.CANCELLED.value}, commit=False)
+                  after_data={"status": PurchaseOrderStatus.CANCELLED.value, **price_result}, commit=False)
     db.commit()
     db.refresh(order)
-    return order
+    return order, price_result

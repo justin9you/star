@@ -134,6 +134,7 @@ def _migrate_add_columns(engine):
         ("sales_order_items", "product_spec", sqlalchemy.String(100)),
         ("sales_order_items", "product_unit", sqlalchemy.String(20)),
         ("sales_order_items", "cost_price", sqlalchemy.Numeric(10, 2)),
+        ("purchase_order_items", "previous_purchase_price", sqlalchemy.Numeric(10, 2)),
         ("inventory", "gift_quantity", sqlalchemy.Integer()),
         ("users", "name", sqlalchemy.String(50)),
     ]

@@ -112,7 +112,7 @@ async def get_order(order_id: int, db: Session = Depends(get_db)):
 async def cancel_order(order_id: int, db: Session = Depends(get_db),
                        current_user: User = Depends(get_current_user)):
     try:
-        purchase_service.cancel_purchase_order(db, order_id, current_user.id)
-        return ResponseModel(message="进货单已作废")
+        _, price_result = purchase_service.cancel_purchase_order(db, order_id, current_user.id)
+        return ResponseModel(data=price_result, message="进货单已作废")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

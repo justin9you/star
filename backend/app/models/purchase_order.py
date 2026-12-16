@@ -44,6 +44,7 @@ class PurchaseOrderItem(Base):
     unit_price = Column(Numeric(10, 2), nullable=False, comment="单价")
     subtotal = Column(Numeric(10, 2), nullable=False, comment="小计")
     is_gift = Column(Boolean, default=False, comment="是否搭送")
+    previous_purchase_price = Column(Numeric(10, 2), comment="入库前的商品进价，作废时恢复；没改进价或旧单为空")
 
     order = relationship("PurchaseOrder", back_populates="items")
     product = relationship("Product")
