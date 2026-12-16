@@ -16,14 +16,11 @@ from app.services.auth import get_password_hash
 from app.services.log import log_operation
 
 MIN_PASSWORD_LENGTH = 6
-MAX_PASSWORD_BYTES = 72  # bcrypt 只处理前 72 字节
 
 
 def _check_new_password(password: str) -> None:
     if len(password) < MIN_PASSWORD_LENGTH:
         raise ValueError(f"新密码至少 {MIN_PASSWORD_LENGTH} 位")
-    if len(password.encode("utf-8")) > MAX_PASSWORD_BYTES:
-        raise ValueError("新密码太长（最多 72 个英文字符或 24 个汉字）")
 
 
 def _get_user(db: Session, username: str) -> User:

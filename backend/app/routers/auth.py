@@ -71,7 +71,10 @@ async def change_password(
             detail="新密码不能与原密码相同"
         )
 
-    current_user.hashed_password = get_password_hash(payload.new_password)
+    try:
+        current_user.hashed_password = get_password_hash(payload.new_password)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     db.commit()
 
     log_operation(db, current_user.id, "修改密码", f"用户 {current_user.username} 修改密码")

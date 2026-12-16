@@ -22,10 +22,14 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     return bcrypt.checkpw(password_bytes, hashed_bytes)
 
 
+MAX_PASSWORD_BYTES = 72  # bcrypt 只处理前 72 字节
+
+
 def get_password_hash(password: str) -> str:
-    """密码加密"""
-    # bcrypt限制密码长度为72字节，如果超过则截断
-    password_bytes = password.encode('utf-8')[:72]
+    """密码加密；超长时拒绝而不是截断，否则前 72 字节相同的密码都能登录"""
+    password_bytes = password.encode('utf-8')
+    if len(password_bytes) > MAX_PASSWORD_BYTES:
+        raise ValueError("密码太长（最多 72 个英文字符或 24 个汉字）")
     salt = bcrypt.gensalt()
     hashed = bcrypt.hashpw(password_bytes, salt)
     return hashed.decode('utf-8')
