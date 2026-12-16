@@ -10,7 +10,7 @@ API = "/api/v1"
 def _users(path):
     conn = sqlite3.connect(path)
     try:
-        return conn.execute("SELECT * FROM users ORDER BY id").fetchall()
+        return conn.execute("SELECT id FROM users ORDER BY id").fetchall()
     finally:
         conn.close()
 
@@ -59,7 +59,7 @@ class TestRestoreValidation:
         resp = _restore(client, auth_headers, "good.db")
 
         assert resp.status_code == 200, resp.json()
-        # 恢复后会写入时间转换标记（user_version），所以比较数据而不是字节
+        # 恢复时会补上新字段并写入时间转换标记，所以比较数据而不是字节
         assert _users(db_path) == _users(good)
 
 

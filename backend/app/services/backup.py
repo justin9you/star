@@ -205,11 +205,22 @@ def list_backups() -> list[dict]:
     return backups
 
 
+def _upgrade_to_current_version(path: Path) -> None:
+    """把旧版本的备份升级到当前版本：补缺少的表和字段、UTC 时间转为本机时间"""
+    from sqlalchemy import create_engine
+    from app import database
+    from app.services.tz_migration import convert_utc_to_local
+
+    upgrade_engine = create_engine(f"sqlite:///{path}")
+    try:
+        database.upgrade_schema(upgrade_engine)
+    finally:
+        upgrade_engine.dispose()
+    convert_utc_to_local(path)
+
+
 def restore_backup(filename: str) -> dict:
     """恢复备份"""
-    # 延迟导入避免循环依赖
-    from app.database import engine
-
     backup_path = resolve_backup_path(filename)
     backup_dir = backup_path.parent
 
@@ -218,6 +229,26 @@ def restore_backup(filename: str) -> dict:
 
     # 先校验再动当前数据库，无效文件不得覆盖
     validate_backup_file(backup_path)
+
+    # 在临时副本上升级，全部成功才替换当前数据库；备份文件本身保持原样
+    prepared = backup_path.with_name(backup_path.name + ".restoring")
+    try:
+        _copy_database(backup_path, prepared)
+        _upgrade_to_current_version(prepared)
+        _replace_database(prepared, backup_dir)
+    finally:
+        prepared.unlink(missing_ok=True)
+
+    return {
+        "filename": filename,
+        "restored_at": datetime.now().isoformat(),
+        "message": "数据恢复成功"
+    }
+
+
+def _replace_database(prepared: Path, backup_dir: Path) -> None:
+    """备份当前数据库，再用准备好的文件覆盖它"""
+    from app.database import engine
 
     db_path = Path(settings.DATABASE_PATH)
 
@@ -240,17 +271,7 @@ def restore_backup(filename: str) -> dict:
                 pass
 
     # 恢复备份（此时无打开的连接，覆盖生效）
-    shutil.copy2(backup_path, db_path)
-
-    # 旧备份里的时间是 UTC，转换为本机时间（已转换过的备份会跳过）
-    from app.services.tz_migration import convert_utc_to_local
-    convert_utc_to_local(db_path)
-
-    return {
-        "filename": filename,
-        "restored_at": datetime.now().isoformat(),
-        "message": "数据恢复成功"
-    }
+    shutil.copy2(prepared, db_path)
 
 
 def delete_backup(filename: str) -> dict:

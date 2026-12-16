@@ -31,8 +31,9 @@ def get_db():
         db.close()
 
 
-def init_db():
-    from app.models import (
+def upgrade_schema(target_engine):
+    """补建缺少的表和字段；可重复执行。启动时和恢复旧备份时都会用到"""
+    from app.models import (  # noqa: F401  导入后模型才会注册到 Base.metadata
         user,
         brand,
         category,
@@ -46,13 +47,16 @@ def init_db():
         purchase_order,
         stock_ledger
     )
+
+    Base.metadata.create_all(bind=target_engine)
+    _migrate_add_columns(target_engine)
+
+
+def init_db():
     from app.models.user import User
     from app.services.auth import get_password_hash
 
-    Base.metadata.create_all(bind=engine)
-
-    # 自动迁移：为已有表添加缺失的列
-    _migrate_add_columns(engine)
+    upgrade_schema(engine)
 
     # 一次性把旧数据的 UTC 时间转为本机时间（须在创建默认管理员之前）
     _convert_legacy_utc_timestamps()
@@ -112,7 +116,7 @@ def _convert_legacy_utc_timestamps():
 
 
 def _migrate_add_columns(engine):
-    """为已有表自动添加新列，SQLite 不支持 ALTER ADD COLUMN 如果列已存在则跳过"""
+    """为已有表添加缺少的列并回填默认值；失败时抛出，缺列的库继续运行会到处报错"""
     import sqlalchemy
     new_columns = [
         ("products", "barcode", sqlalchemy.String(50)),
@@ -120,38 +124,37 @@ def _migrate_add_columns(engine):
         ("sales_orders", "customer_phone", sqlalchemy.String(20)),
         ("sales_orders", "customer_address", sqlalchemy.String(500)),
         ("sales_orders", "subsidy_amount", sqlalchemy.Numeric(10, 2)),
-        ("sales_orders", "created_by", sqlalchemy.Integer),
+        ("sales_orders", "created_by", sqlalchemy.Integer()),
         ("sales_orders", "cancel_reason", sqlalchemy.String(255)),
-        ("sales_orders", "cancelled_at", sqlalchemy.DateTime),
-        ("sales_orders", "cancelled_by", sqlalchemy.Integer),
-        ("products", "status", sqlalchemy.Boolean),
+        ("sales_orders", "cancelled_at", sqlalchemy.DateTime()),
+        ("sales_orders", "cancelled_by", sqlalchemy.Integer()),
+        ("products", "status", sqlalchemy.Boolean()),
         ("sales_order_items", "product_name", sqlalchemy.String(200)),
         ("sales_order_items", "product_spec", sqlalchemy.String(100)),
         ("sales_order_items", "product_unit", sqlalchemy.String(20)),
         ("sales_order_items", "cost_price", sqlalchemy.Numeric(10, 2)),
-        ("inventory", "gift_quantity", sqlalchemy.Integer),
+        ("inventory", "gift_quantity", sqlalchemy.Integer()),
         ("users", "name", sqlalchemy.String(50)),
     ]
+    inspector = sqlalchemy.inspect(engine)
+    existing = {table: {c["name"] for c in inspector.get_columns(table)} for table, _, _ in new_columns}
+
     with engine.connect() as conn:
         for table, column, col_type in new_columns:
+            if column in existing[table]:
+                continue
+            col_type_str = col_type.compile(dialect=engine.dialect)
             try:
-                # col_type 可能是类型类(如 Integer)或类型实例(如 String(50)/Numeric(10,2))
-                type_obj = col_type() if isinstance(col_type, type) else col_type
-                col_type_str = type_obj.compile(dialect=engine.dialect)
                 conn.execute(sqlalchemy.text(f"ALTER TABLE {table} ADD COLUMN {column} {col_type_str}"))
                 conn.commit()
-            except Exception:
-                # 列已存在等情况跳过；ALTER 失败不影响启动
-                pass
+            except sqlalchemy.exc.SQLAlchemyError as e:
+                conn.rollback()
+                # 另一个进程刚好同时启动并已加上该列，不算失败
+                if "duplicate column name" in str(e):
+                    continue
+                raise RuntimeError(f"数据库升级失败，无法添加字段 {table}.{column}: {e}") from e
 
         # 回填：新增列对已有行为 NULL，需补默认值，避免被当成停用/异常
-        backfills = [
-            "UPDATE products SET status = 1 WHERE status IS NULL",
-            "UPDATE sales_orders SET subsidy_amount = 0 WHERE subsidy_amount IS NULL",
-        ]
-        for sql in backfills:
-            try:
-                conn.execute(sqlalchemy.text(sql))
-                conn.commit()
-            except Exception:
-                pass
+        conn.execute(sqlalchemy.text("UPDATE products SET status = 1 WHERE status IS NULL"))
+        conn.execute(sqlalchemy.text("UPDATE sales_orders SET subsidy_amount = 0 WHERE subsidy_amount IS NULL"))
+        conn.commit()
