@@ -70,6 +70,36 @@ async def get_old_appliance_report(
 EXPORT_REPORT_TYPES = ("sales", "profit", "inventory", "old_appliances")
 MAX_EXPORT_DAYS = 366
 
+# 导出列：字段 → 中文表头。没列出的字段（内部编号等）不导出
+EXPORT_COLUMNS = {
+    "sales": {"date": "日期", "total_quantity": "销售件数", "total_orders": "订单数",
+              "total_amount": "销售额", "subsidy_amount": "国补", "paid_amount": "实收"},
+    "profit": {"date": "开始日期", "revenue": "营业额", "cost": "成本",
+               "gross_profit": "毛利", "gross_margin": "毛利率(%)"},
+    "inventory": {"product_name": "商品名称", "brand_name": "品牌", "category_name": "类型",
+                  "warehouse_name": "仓库", "quantity": "正常库存", "gift_quantity": "搭送库存",
+                  "min_quantity": "最低库存", "is_low_stock": "库存不足", "updated_at": "更新时间"},
+    "old_appliances": {"category": "旧电器类型", "brand": "品牌", "condition": "成色", "recycle_price": "抵扣价",
+                       "warehouse_name": "仓库", "recycle_date": "回收日期", "remark": "备注"},
+}
+SHEET_TITLES = {"sales": "销售报表", "profit": "利润报表", "inventory": "库存报表", "old_appliances": "旧货报表"}
+
+
+def _export_value(key: str, value):
+    if isinstance(value, bool):
+        return "是" if value else "否"
+    if key == "updated_at" and value:
+        return value.replace("T", " ")[:19]
+    if key == "gross_margin":
+        return round(value, 2)
+    return value
+
+
+def _column_width(values) -> int:
+    """按内容估算列宽，中文按两个字符算，避免打开后显示不全或变成 ####"""
+    longest = max(len(str(v or "")) + sum(ord(c) > 0xFF for c in str(v or "")) for v in values)
+    return min(longest + 3, 50)
+
 
 @router.post("/export")
 async def export_report(
@@ -81,6 +111,7 @@ async def export_report(
 ):
     from fastapi.responses import StreamingResponse
     from openpyxl import Workbook
+    from openpyxl.utils import get_column_letter
 
     if report_type not in EXPORT_REPORT_TYPES:
         raise HTTPException(status_code=400, detail=f"不支持的报表类型: {report_type}")
@@ -107,13 +138,14 @@ async def export_report(
         data = report_service.get_old_appliance_report(db, request.start_date, request.end_date)
         filename = f"old_appliances_{date_range}"
 
+    columns = EXPORT_COLUMNS[report_type]
+    headers = list(columns.values())
+    rows = [[_export_value(key, item[key]) for key in columns] for item in data]
+
     if format == "csv":
         import csv
         output = io.StringIO()
-        if data:
-            writer = csv.DictWriter(output, fieldnames=data[0].keys())
-            writer.writeheader()
-            writer.writerows(data)
+        csv.writer(output).writerows([headers, *rows])
         return StreamingResponse(
             io.BytesIO(output.getvalue().encode('utf-8-sig')),
             media_type="text/csv",
@@ -122,13 +154,12 @@ async def export_report(
     else:
         wb = Workbook()
         ws = wb.active
-        ws.title = report_type
-
-        if data:
-            headers = list(data[0].keys())
-            ws.append(headers)
-            for row in data:
-                ws.append(list(row.values()))
+        ws.title = SHEET_TITLES[report_type]
+        for row in [headers, *rows]:
+            ws.append(row)
+        ws.freeze_panes = "A2"
+        for index, column in enumerate(zip(headers, *rows), start=1):
+            ws.column_dimensions[get_column_letter(index)].width = _column_width(column)
 
         output = io.BytesIO()
         wb.save(output)

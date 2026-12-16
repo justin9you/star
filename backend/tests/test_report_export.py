@@ -59,17 +59,17 @@ class TestSalesExportRange:
 
         assert resp.status_code == 200
         rows = _rows(resp)
-        assert [r["date"] for r in rows] == ["2026-03-01", "2026-03-02", "2026-03-03", "合计"]
-        assert [Decimal(str(r["total_amount"])) for r in rows] == [
+        assert [r["日期"] for r in rows] == ["2026-03-01", "2026-03-02", "2026-03-03", "合计"]
+        assert [Decimal(str(r["销售额"])) for r in rows] == [
             Decimal("150"), Decimal("0"), Decimal("300"), Decimal("450")]
-        assert [r["total_orders"] for r in rows] == [1, 0, 1, 2]
-        assert [r["total_quantity"] for r in rows] == [1, 0, 2, 3]
+        assert [r["订单数"] for r in rows] == [1, 0, 1, 2]
+        assert [r["销售件数"] for r in rows] == [1, 0, 2, 3]
 
     def test_single_day_export_unchanged(self, client, auth_headers, orders_on_two_days):
         rows = _rows(_export(client, auth_headers, "2026-03-03", "2026-03-03"))
 
-        assert [r["date"] for r in rows] == ["2026-03-03"]
-        assert Decimal(str(rows[0]["total_amount"])) == Decimal("300")
+        assert [r["日期"] for r in rows] == ["2026-03-03"]
+        assert Decimal(str(rows[0]["销售额"])) == Decimal("300")
 
     def test_filename_covers_range(self, client, auth_headers, orders_on_two_days):
         resp = _export(client, auth_headers, "2026-03-01", "2026-03-03")
@@ -108,6 +108,32 @@ def stock_in_two_warehouses(test_db):
     return product, branch
 
 
+class TestChineseHeaders:
+    """导出给店里人看，表头用中文，不带内部编号"""
+
+    EXPECTED = {
+        "sales": ["日期", "销售件数", "订单数", "销售额", "国补", "实收"],
+        "profit": ["开始日期", "营业额", "成本", "毛利", "毛利率(%)"],
+        "inventory": ["商品名称", "品牌", "类型", "仓库", "正常库存", "搭送库存", "最低库存", "库存不足", "更新时间"],
+        "old_appliances": ["旧电器类型", "品牌", "成色", "抵扣价", "仓库", "回收日期", "备注"],
+    }
+
+    @pytest.mark.parametrize("report_type", EXPECTED)
+    @pytest.mark.parametrize("fmt", ["xlsx", "csv"])
+    def test_headers_are_chinese_even_without_data(self, client, auth_headers, report_type, fmt):
+        resp = _export(client, auth_headers, "2026-03-01", "2026-03-01", report_type, fmt)
+        if fmt == "csv":
+            header = resp.content.decode("utf-8-sig").splitlines()[0].split(",")
+        else:
+            header = [c.value for c in load_workbook(io.BytesIO(resp.content)).active[1]]
+        assert header == self.EXPECTED[report_type]
+
+    def test_values_are_readable(self, client, auth_headers, stock_in_two_warehouses):
+        row = _rows(_export(client, auth_headers, "2026-03-01", "2026-03-01", "inventory"))[0]
+        assert row["库存不足"] in ("是", "否")
+        assert datetime.strptime(row["更新时间"], "%Y-%m-%d %H:%M:%S")
+
+
 class TestInventoryExport:
 
     def _export(self, client, auth_headers, **params):
@@ -119,12 +145,12 @@ class TestInventoryExport:
 
         rows = _rows(self._export(client, auth_headers, warehouse_id=branch.id))
 
-        assert [(r["warehouse_name"], r["quantity"]) for r in rows] == [("分仓", 4)]
+        assert [(r["仓库"], r["正常库存"]) for r in rows] == [("分仓", 4)]
 
     def test_exports_all_warehouses_by_default(self, client, auth_headers, stock_in_two_warehouses):
         rows = _rows(self._export(client, auth_headers))
 
-        assert {r["warehouse_name"] for r in rows} == {"主仓", "分仓"}
+        assert {r["仓库"] for r in rows} == {"主仓", "分仓"}
 
     def test_report_is_not_truncated_at_1000_rows(self, test_db, stock_in_two_warehouses):
         product, _ = stock_in_two_warehouses
