@@ -9,9 +9,11 @@ from openpyxl import load_workbook
 from app.models.brand import Brand
 from app.models.category import Category
 from app.models.customer import Customer
+from app.models.inventory import Inventory
 from app.models.product import Product
 from app.models.warehouse import Warehouse
 from app.services import inventory as inventory_service
+from app.services import report as report_service
 from app.services import sales as sales_service
 
 API = "/api/v1/report/export"
@@ -88,3 +90,45 @@ class TestExportValidation:
     def test_range_longer_than_a_year_rejected(self, client, auth_headers):
         resp = _export(client, auth_headers, "2024-01-01", "2026-03-01")
         assert resp.status_code == 400
+
+
+@pytest.fixture
+def stock_in_two_warehouses(test_db):
+    """同一商品：主仓 10 台，分仓 4 台"""
+    brand, cat = Brand(name="B", code="B1"), Category(name="C", code="C1")
+    main, branch = Warehouse(name="主仓", type="主仓"), Warehouse(name="分仓", type="分仓")
+    test_db.add_all([brand, cat, main, branch])
+    test_db.commit()
+    product = Product(name="P", brand_id=brand.id, category_id=cat.id,
+                      purchase_price=Decimal("100"), sale_price=Decimal("150"), unit="台")
+    test_db.add(product)
+    test_db.commit()
+    inventory_service.stock_in(test_db, product.id, main.id, 10, reason="期初")
+    inventory_service.stock_in(test_db, product.id, branch.id, 4, reason="期初")
+    return product, branch
+
+
+class TestInventoryExport:
+
+    def _export(self, client, auth_headers, **params):
+        return client.post(API, params={"report_type": "inventory", **params},
+                           json={"start_date": "2026-03-01", "end_date": "2026-03-01"}, headers=auth_headers)
+
+    def test_exports_only_selected_warehouse(self, client, auth_headers, stock_in_two_warehouses):
+        _, branch = stock_in_two_warehouses
+
+        rows = _rows(self._export(client, auth_headers, warehouse_id=branch.id))
+
+        assert [(r["warehouse_name"], r["quantity"]) for r in rows] == [("分仓", 4)]
+
+    def test_exports_all_warehouses_by_default(self, client, auth_headers, stock_in_two_warehouses):
+        rows = _rows(self._export(client, auth_headers))
+
+        assert {r["warehouse_name"] for r in rows} == {"主仓", "分仓"}
+
+    def test_report_is_not_truncated_at_1000_rows(self, test_db, stock_in_two_warehouses):
+        product, _ = stock_in_two_warehouses
+        test_db.add_all([Inventory(product_id=product.id, warehouse_id=1, quantity=1) for _ in range(1000)])
+        test_db.commit()
+
+        assert len(report_service.get_inventory_report(test_db)) == 1002

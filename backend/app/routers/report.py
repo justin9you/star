@@ -76,6 +76,7 @@ async def export_report(
     request: DateRangeRequest,
     report_type: str = Query(..., description="报表类型：sales/profit/inventory/old_appliances"),
     format: str = Query("xlsx", description="导出格式：xlsx/csv"),
+    warehouse_id: Optional[int] = Query(None, description="只导出该仓库，仅库存报表有效"),
     db: Session = Depends(get_db)
 ):
     from fastapi.responses import StreamingResponse
@@ -100,7 +101,7 @@ async def export_report(
         data = [report_service.get_profit_stats(db, request.start_date, request.end_date)]
         filename = f"profit_{request.start_date.isoformat()}_{request.end_date.isoformat()}"
     elif report_type == "inventory":
-        data = report_service.get_inventory_report(db)
+        data = report_service.get_inventory_report(db, warehouse_id)
         filename = "inventory_report"
     elif report_type == "old_appliances":
         data = report_service.get_old_appliance_report(db, request.start_date, request.end_date)

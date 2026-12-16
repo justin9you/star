@@ -1,4 +1,4 @@
-import { request } from './api'
+import { DOWNLOAD_CONFIG, request } from './api'
 import type { ApiResponse } from '../types/common'
 
 /** 利润统计，字段名与后端 GET /report/profit 一致；gross_margin 为百分数（0–100） */
@@ -57,12 +57,12 @@ export const reportApi = {
     return request.get(`/report/old-appliances?${params}`)
   },
 
-  exportReport: async (startDate: string, endDate: string, reportType: string, format = 'xlsx'): Promise<Blob> => {
-    const response = await fetch(`/api/v1/report/export?report_type=${reportType}&format=${format}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
-      body: JSON.stringify({ start_date: startDate, end_date: endDate })
+  exportReport: async (
+    startDate: string, endDate: string, reportType: string, format = 'xlsx', warehouseId?: number
+  ): Promise<Blob> => {
+    return request.post<Blob>('/report/export', { start_date: startDate, end_date: endDate }, {
+      ...DOWNLOAD_CONFIG,
+      params: { report_type: reportType, format, warehouse_id: warehouseId },
     })
-    return response.blob()
   }
 }

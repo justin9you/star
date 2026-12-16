@@ -138,9 +138,13 @@ def get_top_products(db: Session, limit: int = 10, start_date: Optional[date] = 
     return top_products
 
 
+# 报表要统计全部库存，不能像列表页那样分页截断
+ALL_ROWS = 2 ** 31 - 1
+
+
 def get_inventory_report(db: Session, warehouse_id: Optional[int] = None) -> list[dict]:
     """库存报表"""
-    items, _ = inventory_service.get_inventory_list(db, page=1, page_size=1000, warehouse_id=warehouse_id)
+    items, _ = inventory_service.get_inventory_list(db, page=1, page_size=ALL_ROWS, warehouse_id=warehouse_id)
     return items
 
 

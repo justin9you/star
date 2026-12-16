@@ -35,3 +35,15 @@ global.URL.revokeObjectURL = vi.fn()
 beforeEach(() => {
   vi.clearAllMocks()
 })
+
+// jsdom 的 Blob 没有实现 text()，浏览器都支持
+if (!Blob.prototype.text) {
+  Blob.prototype.text = function (this: Blob) {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsText(this)
+    })
+  }
+}

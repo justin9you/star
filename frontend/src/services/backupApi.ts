@@ -1,4 +1,4 @@
-import { request } from './api'
+import { DOWNLOAD_CONFIG, request } from './api'
 import type { ApiResponse } from '../types/common'
 
 export interface BackupItem {
@@ -28,10 +28,6 @@ export const backupApi = {
   },
 
   download: async (filename: string): Promise<Blob> => {
-    const res = await fetch(`/api/v1/backup/download?filename=${encodeURIComponent(filename)}`, {
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-    })
-    if (!res.ok) throw new Error('下载失败')
-    return res.blob()
+    return request.get<Blob>('/backup/download', { ...DOWNLOAD_CONFIG, params: { filename } })
   },
 }

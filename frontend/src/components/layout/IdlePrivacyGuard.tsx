@@ -26,7 +26,11 @@ export default function IdlePrivacyGuard() {
     const resetIdle = () => {
       window.clearTimeout(idleTimer.current)
       if (isPrivacyMode || open) return
-      idleTimer.current = window.setTimeout(() => setOpen(true), IDLE_MS)
+      idleTimer.current = window.setTimeout(() => {
+        // 与弹框同时重置：上次倒计时停在 0，晚一步重置会让弹框刚出现就自动开启
+        setCountdown(COUNTDOWN_SECONDS)
+        setOpen(true)
+      }, IDLE_MS)
     }
 
     const onActivity = () => {
@@ -45,7 +49,6 @@ export default function IdlePrivacyGuard() {
   // 弹框倒计时
   useEffect(() => {
     if (!open) return
-    setCountdown(COUNTDOWN_SECONDS)
     const id = window.setInterval(() => {
       setCountdown((c) => c - 1)
     }, 1000)

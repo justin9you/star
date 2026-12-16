@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Card, Table, Select, Space, Button, message, Tag } from 'antd'
 import { DownloadOutlined } from '@ant-design/icons'
+import dayjs from 'dayjs'
 import { reportApi } from '../../services/reportApi'
 import { inventoryApi } from '../../services/inventoryApi'
 import type { Warehouse } from '../../types/inventory'
@@ -21,6 +22,7 @@ export default function InventoryReport() {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([])
   const [selectedWarehouse, setSelectedWarehouse] = useState<number | undefined>()
   const [reportData, setReportData] = useState<InventoryReportItem[]>([])
+  const latestRequest = useRef(0)
 
   useEffect(() => {
     loadWarehouses()
@@ -32,22 +34,24 @@ export default function InventoryReport() {
     setWarehouses(res.items || [])
   }
 
-  const loadReport = async () => {
+  const loadReport = async (warehouseId?: number) => {
+    const requestId = ++latestRequest.current
     setLoading(true)
     try {
-      const res = await reportApi.getInventoryReport(selectedWarehouse)
-      if (res.data) setReportData(res.data as InventoryReportItem[])
+      const res = await reportApi.getInventoryReport(warehouseId)
+      // 快速切换仓库时，只采用最后一次查询的结果
+      if (res.data && requestId === latestRequest.current) setReportData(res.data as InventoryReportItem[])
     } catch {
       message.error('加载数据失败')
     } finally {
-      setLoading(false)
+      if (requestId === latestRequest.current) setLoading(false)
     }
   }
 
   const handleExport = async () => {
     try {
-      const today = new Date().toISOString().slice(0, 10)
-      const blob = await reportApi.exportReport(today, today, 'inventory', 'xlsx')
+      const today = dayjs().format('YYYY-MM-DD')
+      const blob = await reportApi.exportReport(today, today, 'inventory', 'xlsx', selectedWarehouse)
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -62,7 +66,7 @@ export default function InventoryReport() {
 
   const handleWarehouseChange = (warehouseId: number | undefined) => {
     setSelectedWarehouse(warehouseId)
-    loadReport()
+    loadReport(warehouseId)
   }
 
   const columns = [

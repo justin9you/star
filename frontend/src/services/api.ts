@@ -41,14 +41,25 @@ instance.interceptors.request.use(
   }
 )
 
+/** 下载类请求的响应是 Blob，出错时要读出里面的 JSON 才能拿到错误原因 */
+const readErrorBody = async (data: unknown) => {
+  if (!(data instanceof Blob)) return data as { detail?: unknown; message?: string } | undefined
+  try {
+    return JSON.parse(await data.text())
+  } catch {
+    return undefined
+  }
+}
+
 // 响应拦截器
 instance.interceptors.response.use(
   (response) => {
     return response.data
   },
-  (error) => {
+  async (error) => {
     if (error.response) {
-      const { status, data } = error.response
+      const { status } = error.response
+      const data = await readErrorBody(error.response.data)
       const errorMsg = data?.detail || data?.message || '请求失败'
 
       if (status === 401) {
@@ -100,5 +111,8 @@ export const request = {
   delete: <T = unknown>(url: string, config?: AxiosRequestConfig): Promise<T> =>
     instance.delete<T>(url, config) as Promise<T>,
 }
+
+/** 下载文件可能较慢，不限制时长；失败时与其它请求一样提示原因、登录过期时跳转登录页 */
+export const DOWNLOAD_CONFIG: AxiosRequestConfig = { responseType: 'blob', timeout: 0 }
 
 export default instance
