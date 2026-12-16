@@ -88,11 +88,11 @@ def test_fully_covered_order_needs_no_payment(create, detail):
     assert data["payment_status"] == "已付款"
 
 
-def test_trade_in_does_not_lower_profit(create, test_db):
-    """旧电器按抵扣价作价收进来，算店里的收入，和国补同样处理"""
-    create(50, discount_amount=10)
+def test_trade_in_lowers_profit_like_a_discount_but_subsidy_does_not(create, test_db):
+    """抵扣是让利，从毛利里减；国补会返给店里，仍算收入"""
+    create(50, discount_amount=10, subsidy_amount=40)
     stats = report_service.get_profit_stats(test_db, date.today(), date.today())
-    assert (stats["revenue"], stats["gross_profit"]) == (190, 90)
+    assert (stats["revenue"], stats["cost"], stats["gross_profit"]) == (140, 100, 40)
 
 
 def test_orders_made_before_this_rule_keep_their_amounts(create, detail, test_db):
