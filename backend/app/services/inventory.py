@@ -188,17 +188,23 @@ def delete_category(db: Session, category_id: int, user_id: int = 1) -> None:
 # ==================== 仓库管理 ====================
 
 def create_warehouse(db: Session, name: str, type: str = "主仓", address: Optional[str] = None,
-                     manager: Optional[str] = None, phone: Optional[str] = None, user_id: int = 1) -> Warehouse:
+                     manager: Optional[str] = None, phone: Optional[str] = None, user_id: int = 1,
+                     commit: bool = True) -> Warehouse:
+    """创建仓库；commit=False 时不提交事务，供开单等编排函数在同一事务内统一提交"""
     existing = db.query(Warehouse).filter(Warehouse.name == name).first()
     if existing:
         raise ValueError(f"仓库名称已存在: {name}")
 
     warehouse = Warehouse(name=name, type=type, address=address, manager=manager, phone=phone)
     db.add(warehouse)
-    db.commit()
-    db.refresh(warehouse)
+    if commit:
+        db.commit()
+        db.refresh(warehouse)
+    else:
+        db.flush()
 
-    log_operation(db, user_id, "创建仓库", f"创建仓库: {name}", after_data={"id": warehouse.id, "name": name, "type": type})
+    log_operation(db, user_id, "创建仓库", f"创建仓库: {name}",
+                  after_data={"id": warehouse.id, "name": name, "type": type}, commit=commit)
     return warehouse
 
 
@@ -216,10 +222,11 @@ def get_warehouse(db: Session, warehouse_id: int) -> Optional[Warehouse]:
     return db.query(Warehouse).filter(Warehouse.id == warehouse_id).first()
 
 
-def get_default_old_warehouse(db: Session) -> Optional[Warehouse]:
+def get_or_create_old_warehouse(db: Session, user_id: int = 1) -> Warehouse:
+    """取旧货专用仓，没有则新建；只 flush 不提交，由调用方统一提交"""
     warehouse = db.query(Warehouse).filter(Warehouse.type == "旧货专用仓", Warehouse.status == True).first()
     if not warehouse:
-        warehouse = create_warehouse(db, "旧货专用仓", type="旧货专用仓")
+        warehouse = create_warehouse(db, "旧货专用仓", type="旧货专用仓", user_id=user_id, commit=False)
     return warehouse
 
 

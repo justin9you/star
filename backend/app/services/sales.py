@@ -243,7 +243,7 @@ def create_order(db: Session, customer_id: int, items: list[dict],
 
     # 处理旧电器入库
     if old_appliances:
-        old_warehouse = inventory_service.get_default_old_warehouse(db)
+        old_warehouse = inventory_service.get_or_create_old_warehouse(db, user_id)
         for old in old_appliances:
             db_old = OldAppliance(
                 order_id=db_order.id,
@@ -256,10 +256,11 @@ def create_order(db: Session, customer_id: int, items: list[dict],
             )
             db.add(db_old)
 
+    # 日志与订单同一事务提交，避免订单已保存而接口报错，用户重复开单
+    log_operation(db, user_id, "创建订单", f"创建订单: {order_no}",
+                  after_data={"order_no": order_no, "total": float(total_amount)}, commit=False)
     db.commit()
     db.refresh(db_order)
-
-    log_operation(db, user_id, "创建订单", f"创建订单: {order_no}", after_data={"order_no": order_no, "total": float(total_amount)})
     return db_order
 
 
