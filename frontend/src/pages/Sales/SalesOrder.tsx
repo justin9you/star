@@ -12,7 +12,7 @@ const INITIAL_STATE: SalesOrderState = {
   warehouses: [],
   brands: [],
   categories: [],
-  selectedCustomerId: null,
+  selectedCustomer: null,
   orderItems: [],
   discountAmount: 0,
   subsidyAmount: 0,

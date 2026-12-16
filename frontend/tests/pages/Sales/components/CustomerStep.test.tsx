@@ -31,7 +31,7 @@ describe('CustomerStep', () => {
     warehouses: [],
     brands: [],
     categories: [],
-    selectedCustomerId: null,
+    selectedCustomer: null,
     orderItems: [],
     discountAmount: 0,
     subsidyAmount: 0,
@@ -81,7 +81,7 @@ describe('CustomerStep', () => {
   })
 
   it('should enable next button when customer is selected', () => {
-    const stateWithSelection = { ...defaultState, selectedCustomerId: 1 }
+    const stateWithSelection = { ...defaultState, selectedCustomer: defaultState.customers[0] }
 
     render(
       <CustomerStep
@@ -98,7 +98,7 @@ describe('CustomerStep', () => {
   })
 
   it('should show customer details when selected', () => {
-    const stateWithSelection = { ...defaultState, selectedCustomerId: 1 }
+    const stateWithSelection = { ...defaultState, selectedCustomer: defaultState.customers[0] }
 
     render(
       <CustomerStep
@@ -116,7 +116,7 @@ describe('CustomerStep', () => {
 
   it('should call onNext when next button clicked', async () => {
     const user = userEvent.setup()
-    const stateWithSelection = { ...defaultState, selectedCustomerId: 1 }
+    const stateWithSelection = { ...defaultState, selectedCustomer: defaultState.customers[0] }
 
     render(
       <CustomerStep

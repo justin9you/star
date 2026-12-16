@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { Table, Descriptions, Row, Col, Input, InputNumber, Button, Divider, App } from 'antd'
+import { Alert, Table, Descriptions, Row, Col, Input, InputNumber, Button, Divider, App } from 'antd'
 import { CheckOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { salesApi } from '../../../services/salesApi'
@@ -7,6 +7,7 @@ import { StepFooter } from './StepFooter'
 import type { StepProps } from '../types'
 import type { SalesOrderItemCreate } from '../../../types/sales'
 import { MAX_LEN } from '../../../constants/formLimits'
+import { toCents } from '../../../utils/money'
 
 const settleRow: CSSProperties = {
   display: 'flex',
@@ -34,12 +35,16 @@ export function ConfirmStep({ state, onStateChange, onPrev }: StepProps) {
   const { message } = App.useApp()
   const [submitting, setSubmitting] = useState(false)
 
-  const selectedCustomer = state.customers.find(c => c.id === state.selectedCustomerId)
+  const { selectedCustomer } = state
   const totalAmount = state.orderItems.reduce((sum, i) => sum + i.subtotal, 0)
-  const finalAmount = totalAmount - state.discountAmount - state.subsidyAmount
+  // 按分计算，避免 0.3 - 0.1 - 0.2 得到极小的负数
+  const finalCents = toCents(totalAmount) - toCents(state.discountAmount) - toCents(state.subsidyAmount)
+  const finalAmount = finalCents / 100
+  // 填好优惠后返回上一步删减商品，就会出现这种情况
+  const isOverDiscounted = finalCents < 0
 
   const handleSubmitOrder = async () => {
-    if (!state.selectedCustomerId) {
+    if (!selectedCustomer) {
       message.error('请选择客户')
       return
     }
@@ -56,7 +61,7 @@ export function ConfirmStep({ state, onStateChange, onPrev }: StepProps) {
         unit_price: i.unit_price,
       }))
       const result = await salesApi.createOrder({
-        customer_id: state.selectedCustomerId,
+        customer_id: selectedCustomer.id,
         items,
         discount_amount: state.discountAmount || undefined,
         subsidy_amount: state.subsidyAmount || undefined,
@@ -131,7 +136,7 @@ export function ConfirmStep({ state, onStateChange, onPrev }: StepProps) {
               <span style={{ color: '#595959' }}>优惠金额</span>
               <InputNumber
                 min={0}
-                max={totalAmount - state.subsidyAmount}
+                max={Math.max(0, totalAmount - state.subsidyAmount)}
                 value={state.discountAmount}
                 onChange={v => onStateChange({ discountAmount: v || 0 })}
                 prefix="¥"
@@ -143,7 +148,7 @@ export function ConfirmStep({ state, onStateChange, onPrev }: StepProps) {
               <span style={{ color: '#595959' }}>国补金额</span>
               <InputNumber
                 min={0}
-                max={totalAmount - state.discountAmount}
+                max={Math.max(0, totalAmount - state.discountAmount)}
                 value={state.subsidyAmount}
                 onChange={v => onStateChange({ subsidyAmount: v || 0 })}
                 prefix="¥"
@@ -162,9 +167,13 @@ export function ConfirmStep({ state, onStateChange, onPrev }: StepProps) {
         </Col>
       </Row>
 
+      {isOverDiscounted && (
+        <Alert type="error" showIcon message="优惠和国补之和超过商品总额，请修改后再开单" style={{ marginTop: 16 }} />
+      )}
+
       <StepFooter>
         <Button size="large" onClick={onPrev}>上一步</Button>
-        <Button type="primary" size="large" icon={<CheckOutlined />} loading={submitting} onClick={handleSubmitOrder}>
+        <Button type="primary" size="large" icon={<CheckOutlined />} disabled={isOverDiscounted} loading={submitting} onClick={handleSubmitOrder}>
           确认开单
         </Button>
       </StepFooter>

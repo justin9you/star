@@ -19,7 +19,8 @@ export interface SalesOrderState {
   warehouses: Warehouse[]
   brands: Brand[]
   categories: Category[]
-  selectedCustomerId: number | null
+  /** 保存整个客户而不只是 ID：搜索会替换 customers，靠 ID 去列表里找会找不到 */
+  selectedCustomer: Customer | null
   orderItems: OrderItem[]
   discountAmount: number
   subsidyAmount: number

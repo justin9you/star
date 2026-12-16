@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Select, Button, Avatar, Modal, Form, Input, message } from 'antd'
 import { PlusOutlined, UserOutlined, PhoneOutlined, EnvironmentOutlined, ArrowRightOutlined } from '@ant-design/icons'
 import { salesApi } from '../../../services/salesApi'
@@ -7,7 +7,7 @@ import { StepFooter } from './StepFooter'
 import { useElderModeStore } from '../../../stores/elderModeStore'
 import { DEFAULT_REGION } from '../../../data/regions'
 import type { StepProps, SalesOrderState } from '../types'
-import type { CustomerCreate } from '../../../types/sales'
+import type { Customer, CustomerCreate } from '../../../types/sales'
 import { MAX_LEN } from '../../../constants/formLimits'
 
 interface CustomerStepProps extends StepProps {
@@ -20,44 +20,63 @@ export function CustomerStep({ state, onStateChange, onNext, onCustomersUpdate }
   const [customerSearchValue, setCustomerSearchValue] = useState('')
   const { isElderMode } = useElderModeStore()
 
-  const selectedCustomer = state.customers.find(c => c.id === state.selectedCustomerId)
+  const latestRequest = useRef(0)
 
-  const handleSearch = async (val: string) => {
-    setCustomerSearchValue(val)
-    if (val) {
-      const res = await salesApi.getCustomers(1, 20, val)
-      onCustomersUpdate(res.items || [])
+  const { selectedCustomer } = state
+  // 搜索过别人之后，已选客户可能不在列表里；不补上的话选择框会显示成一个数字
+  const listedCustomers = selectedCustomer && !customerSearchValue && !state.customers.some(c => c.id === selectedCustomer.id)
+    ? [selectedCustomer, ...state.customers]
+    : state.customers
+
+  /** 只采用最后一次请求的结果，避免慢的旧请求覆盖新结果 */
+  const loadCustomers = async (keyword?: string) => {
+    const requestId = ++latestRequest.current
+    try {
+      const res = await (keyword ? salesApi.getCustomers(1, 20, keyword) : salesApi.getCustomers(1, 100))
+      if (requestId === latestRequest.current) onCustomersUpdate(res.items || [])
+    } catch {
+      // 失败原因已由 api 拦截器提示，保留原来的列表
     }
   }
 
+  const handleSearch = (val: string) => {
+    setCustomerSearchValue(val)
+    loadCustomers(val)
+  }
+
   const handleAddCustomer = async () => {
+    let values: CustomerCreate & { region?: string[] }
     try {
-      const values = await customerForm.validateFields()
-      const [province, city, district, town] = values.region || ['江苏省', '苏州市', '吴中区', '临湖镇']
-      const submitData: CustomerCreate = {
-        name: values.name,
-        phone: values.phone,
-        contact: values.contact,
-        province,
-        city,
-        district,
-        town,
-        address: values.address,
-      }
-      await salesApi.createCustomer(submitData)
-      message.success('客户添加成功')
-      setCustomerModalOpen(false)
-      customerForm.resetFields()
-      // 刷新客户列表并选中新客户
-      const custRes = await salesApi.getCustomers(1, 100)
-      onCustomersUpdate(custRes.items || [])
-      const newCustomer = custRes.items?.find(c => c.name === values.name && c.phone === values.phone)
-      if (newCustomer) {
-        onStateChange({ selectedCustomerId: newCustomer.id })
-      }
+      values = await customerForm.validateFields()
     } catch {
-      message.error('添加失败')
+      return // 表单已在字段下方提示
     }
+    const [province, city, district, town] = values.region || DEFAULT_REGION
+    const submitData = {
+      name: values.name,
+      phone: values.phone,
+      contact: values.contact,
+      province,
+      city,
+      district,
+      town,
+      address: values.address,
+    }
+
+    let created: { id: number }
+    try {
+      const res = await salesApi.createCustomer(submitData)
+      created = res.data as { id: number }
+    } catch {
+      return // 失败原因已由 api 拦截器提示
+    }
+    message.success('客户添加成功')
+    setCustomerModalOpen(false)
+    customerForm.resetFields()
+    setCustomerSearchValue('')
+    const newCustomer: Customer = { ...submitData, id: created.id, created_at: '' }
+    onStateChange({ selectedCustomer: newCustomer })
+    loadCustomers()
   }
 
   return (
@@ -69,13 +88,14 @@ export function CustomerStep({ state, onStateChange, onNext, onCustomersUpdate }
           size="large"
           style={{ width: '100%' }}
           placeholder="搜索客户姓名或电话"
-          value={state.selectedCustomerId}
-          onChange={(val) => onStateChange({ selectedCustomerId: val })}
+          value={selectedCustomer?.id}
+          onChange={(id) => onStateChange({ selectedCustomer: listedCustomers.find(c => c.id === id) ?? null })}
+          onDropdownVisibleChange={(open) => { if (!open && customerSearchValue) handleSearch('') }}
           filterOption={false}
           searchValue={customerSearchValue}
           onSearch={handleSearch}
           notFoundContent={customerSearchValue ? '未找到匹配客户' : '输入姓名或电话搜索'}
-          options={state.customers.map(c => ({
+          options={listedCustomers.map(c => ({
             value: c.id,
             label: `${c.name} - ${c.phone}`,
             addr: `${c.province}${c.city}${c.district}${c.town}${c.address || ''}`,
@@ -170,7 +190,7 @@ export function CustomerStep({ state, onStateChange, onNext, onCustomersUpdate }
         <Button
           type="primary"
           size="large"
-          disabled={!state.selectedCustomerId}
+          disabled={!selectedCustomer}
           onClick={onNext}
           icon={<ArrowRightOutlined />}
         >

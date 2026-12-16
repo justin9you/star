@@ -21,7 +21,7 @@ const OTHER = product(9, '无关商品')
 
 const INITIAL: SalesOrderState = {
   customers: [], products: [], warehouses: [], brands: [], categories: [],
-  selectedCustomerId: 1, orderItems: [], discountAmount: 0, subsidyAmount: 0, orderRemark: '', oldAppliances: [],
+  selectedCustomer: null, orderItems: [], discountAmount: 0, subsidyAmount: 0, orderRemark: '', oldAppliances: [],
 }
 
 function SalesHarness() {
