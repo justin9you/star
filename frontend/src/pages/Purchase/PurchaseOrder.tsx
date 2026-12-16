@@ -1,9 +1,10 @@
 import { useEffect, useState, useRef } from 'react'
 import { Card, Table, Button, Input, InputNumber, Space, Select, AutoComplete, Tag, Divider, message, Row, Col, Statistic } from 'antd'
 import type { RefSelectProps } from 'antd'
-import { DeleteOutlined, ScanOutlined, SearchOutlined } from '@ant-design/icons'
+import { DeleteOutlined, ScanOutlined, LoadingOutlined, SearchOutlined } from '@ant-design/icons'
 import { purchaseApi } from '../../services/purchaseApi'
 import { inventoryApi } from '../../services/inventoryApi'
+import { useProductSearch } from '../../hooks/useProductSearch'
 import { usePrivacyStore } from '../../stores/privacyStore'
 import type { Warehouse, Product } from '../../types/inventory'
 import type { PurchaseOrderItemCreate } from '../../types/purchase'
@@ -28,7 +29,9 @@ export default function PurchaseOrder() {
   const [items, setItems] = useState<OrderItem[]>([])
   const [inputValue, setInputValue] = useState('')
   const [products, setProducts] = useState<Product[]>([])
-  const [searchLoading, setSearchLoading] = useState(false)
+  const { loading: searchLoading, search: searchProducts, clear: clearSearch } = useProductSearch({ onResults: setProducts })
+  // 回车选中下拉项时，同一次按键还会触发搜索，用它拦掉后者
+  const justSelected = useRef(false)
   const [supplierName, setSupplierName] = useState('')
   const [supplierPhone, setSupplierPhone] = useState('')
   const [remark, setRemark] = useState('')
@@ -48,24 +51,12 @@ export default function PurchaseOrder() {
 
   const loadWarehouses = async () => {
     const res = await inventoryApi.getWarehouses(1, 100)
-    setWarehouses(res.items || [])
-    if (res.items && res.items.length > 0) {
-      setSelectedWarehouse(res.items[0].id)
-    }
-  }
-
-  const searchProducts = async (keyword: string) => {
-    if (!keyword.trim()) {
-      setProducts([])
-      return
-    }
-    setSearchLoading(true)
-    try {
-      const res = await inventoryApi.getProducts(1, 20, { keyword })
-      setProducts(res.items || [])
-    } finally {
-      setSearchLoading(false)
-    }
+    const list = res.items || []
+    setWarehouses(list)
+    // 列表按最新创建排序，第一个常是旧货仓；优先选启用的主仓
+    const enabled = list.filter(w => w.status)
+    const preferred = enabled.find(w => w.type === '主仓') ?? enabled.find(w => w.type !== '旧货专用仓') ?? enabled[0]
+    setSelectedWarehouse(preferred?.id ?? null)
   }
 
   const handleInputChange = (val: string) => {
@@ -89,64 +80,74 @@ export default function PurchaseOrder() {
   }
 
   const addItem = (product: Product) => {
-    const existing = items.find(i => i.product_id === product.id)
-    if (existing) {
-      setItems(items.map(i =>
-        i.product_id === product.id
-          ? { ...i, quantity: i.quantity + 1, subtotal: (i.quantity + 1) * i.unit_price }
-          : i
-      ))
-    } else {
-      setItems([...items, {
-        key: `item-${product.id}`,
-        product_id: product.id,
-        product_name: product.name,
-        product_spec: product.spec,
-        product_unit: product.unit,
-        purchase_price: product.purchase_price,
-        quantity: 1,
-        unit_price: product.purchase_price,
-        subtotal: product.purchase_price,
-        is_gift: false,
-      }])
-    }
+    // 扫码是异步的，基于最新明细追加，否则连续扫码时后一件会覆盖前一件
+    setItems(prev => prev.some(i => i.product_id === product.id)
+      ? prev.map(i =>
+          i.product_id === product.id
+            ? { ...i, quantity: i.quantity + 1, subtotal: (i.quantity + 1) * i.unit_price }
+            : i
+        )
+      : [...prev, {
+          key: `item-${product.id}`,
+          product_id: product.id,
+          product_name: product.name,
+          product_spec: product.spec,
+          product_unit: product.unit,
+          purchase_price: product.purchase_price,
+          quantity: 1,
+          unit_price: product.purchase_price,
+          subtotal: product.purchase_price,
+          is_gift: false,
+        }])
   }
 
-  const handleSearch = async () => {
-    const val = inputValue.trim()
-    if (!val) return
+  const resetInput = () => {
+    setInputValue('')
+    clearSearch()
+  }
 
-    const scanned = await tryScanAdd(val)
-    if (scanned) {
-      setInputValue('')
-      setProducts([])
-      setTimeout(() => inputRef.current?.focus(), 100)
+  const focusInput = () => setTimeout(() => inputRef.current?.focus(), 100)
+
+  const handleSearch = async (text: string) => {
+    const val = text.trim()
+    if (!val || justSelected.current) return
+    // 立即清空，扫码枪紧接着扫下一件时不会和这一件的内容连在一起
+    resetInput()
+
+    if (await tryScanAdd(val)) {
+      focusInput()
       return
     }
 
-    if (products.length === 0) {
+    // 不是条码：按当前内容重新搜索，不用输入过程中残留的结果
+    setInputValue(current => current || val) // 等待期间已开始输入下一件时不覆盖
+    const found = await searchProducts(val)
+    if (found?.length === 0) {
       message.info('未找到商品')
-    } else {
-      // 多个匹配时优先精确匹配商品名称，否则取第一个候选
-      const exact = products.find(p => p.name.trim() === val)
-      const target = exact || products[0]
-      addItem(target)
-      message.success(`已添加: ${target.name}`)
-      setInputValue('')
-      setProducts([])
+    } else if (found) {
+      // 只有一个，或名称完全一致时直接添加；否则留着下拉列表让用户自己选，避免加错
+      const target = found.length === 1 ? found[0] : found.find(p => p.name.trim() === val)
+      if (target) {
+        addItem(target)
+        message.success(`已添加: ${target.name}`)
+        resetInput()
+      } else {
+        message.info(`找到 ${found.length} 个商品，请从列表中选择`)
+      }
     }
-    setTimeout(() => inputRef.current?.focus(), 100)
+    focusInput()
   }
 
   const handleSelect = (productId: number) => {
+    justSelected.current = true
+    setTimeout(() => { justSelected.current = false }, 0)
     const product = products.find(p => p.id === productId)
     if (product) {
       addItem(product)
       message.success(`已添加: ${product.name}`)
     }
-    setInputValue('')
-    setProducts([])
-    setTimeout(() => inputRef.current?.focus(), 100)
+    resetInput()
+    focusInput()
   }
 
   const handleQuantityChange = (productId: number, quantity: number) => {
@@ -257,7 +258,7 @@ export default function PurchaseOrder() {
     {
       title: '数量', dataIndex: 'quantity', key: 'quantity', width: 100,
       render: (qty: number, record: OrderItem) => (
-        <InputNumber min={1} size="small" style={{ width: 70 }}
+        <InputNumber min={1} precision={0} size="small" style={{ width: 70 }}
           value={qty} onChange={v => handleQuantityChange(record.product_id, v || 1)} />
       ),
     },
@@ -317,6 +318,7 @@ export default function PurchaseOrder() {
           style={{ width: '100%', maxWidth: 500 }}
           value={inputValue}
           options={options}
+          defaultActiveFirstOption={false}
           onSearch={handleInputChange}
           onSelect={(val) => handleSelect(Number(val))}
           onChange={(val) => { if (typeof val === 'string') setInputValue(val) }}
@@ -324,12 +326,11 @@ export default function PurchaseOrder() {
           <Input.Search
             className="scan-add-search"
             placeholder="扫码或搜索商品名称"
-            prefix={<ScanOutlined />}
+            // 不能给 Input.Search 传 loading：加载中它会忽略回车，扫码枪输入快就会漏扫
+            prefix={searchLoading ? <LoadingOutlined /> : <ScanOutlined />}
             enterButton={<><SearchOutlined /> 添加</>}
             size="large"
-            loading={searchLoading}
             onSearch={handleSearch}
-            onPressEnter={handleSearch}
           />
         </AutoComplete>
         <div className="scan-hint" style={{ marginTop: 8 }}>

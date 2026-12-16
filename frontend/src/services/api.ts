@@ -1,6 +1,13 @@
 import axios from 'axios'
 import type { AxiosInstance, AxiosRequestConfig } from 'axios'
 
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** 404 属于正常结果（如扫码查不到商品），由调用方处理，不弹全局错误提示 */
+    ignoreNotFound?: boolean
+  }
+}
+
 let messageApi: {
   success: (msg: string) => void
   error: (msg: string) => void
@@ -54,7 +61,7 @@ instance.interceptors.response.use(
       } else if (status === 403) {
         messageApi?.error('没有权限访问')
       } else if (status === 404) {
-        messageApi?.error('请求的资源不存在')
+        if (!error.config?.ignoreNotFound) messageApi?.error('请求的资源不存在')
       } else if (status === 422) {
         const validationErrors = data?.detail
         if (Array.isArray(validationErrors)) {

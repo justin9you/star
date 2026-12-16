@@ -95,7 +95,7 @@ export const inventoryApi = {
   },
 
   scanProduct: async (code: string): Promise<ApiResponse<{ id: number; name: string; sale_price: number; unit: string; total_stock: number; has_stock: boolean; is_active: boolean }>> => {
-    return request.get(`/inventory/products/scan/${code}`)
+    return request.get(`/inventory/products/scan/${encodeURIComponent(code)}`, { ignoreNotFound: true })
   },
 
   createProduct: async (data: ProductCreate): Promise<ApiResponse> => {

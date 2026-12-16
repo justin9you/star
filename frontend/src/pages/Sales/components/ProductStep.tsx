@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { Table, Button, Input, InputNumber, Modal, Form, Row, Col, Divider, Alert, message, AutoComplete, Select } from 'antd'
 import type { RefSelectProps } from 'antd'
-import { SwapOutlined, ScanOutlined, DeleteOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons'
+import { SwapOutlined, ScanOutlined, LoadingOutlined, DeleteOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons'
 import { inventoryApi } from '../../../services/inventoryApi'
+import { useProductSearch } from '../../../hooks/useProductSearch'
 import { usePrivacyStore } from '../../../stores/privacyStore'
 import type { StepProps, OrderItem, SalesOrderState } from '../types'
 import type { ProductCreate } from '../../../types/inventory'
@@ -23,7 +24,14 @@ interface ProductStepProps extends StepProps {
 export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUpdate }: ProductStepProps) {
   const [inputValue, setInputValue] = useState('')
   const [noStockWarning, setNoStockWarning] = useState<string | null>(null)
-  const [searchLoading, setSearchLoading] = useState(false)
+  const { loading: searchLoading, search: searchProducts, clear: clearSearch } = useProductSearch({
+    onlyActive: true,
+    onResults: onProductsUpdate,
+  })
+  // 回车选中下拉项时，同一次按键还会触发搜索，用它拦掉后者
+  const justSelected = useRef(false)
+  // 扫码是异步的，连续扫码时要基于最新的明细追加，否则后一件会覆盖前一件
+  const orderItemsRef = useRef(state.orderItems)
   const inputRef = useRef<RefSelectProps>(null)
   const { isPrivacyMode } = usePrivacyStore()
 
@@ -41,21 +49,22 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
     }
   }, [])
 
+  useEffect(() => {
+    orderItemsRef.current = state.orderItems
+  }, [state.orderItems])
+
   const totalAmount = state.orderItems.reduce((sum, i) => sum + i.subtotal, 0)
 
   const addItem = (product: { id: number; name: string; sale_price: number; unit: string }) => {
-    const existing = state.orderItems.find(i => i.product_id === product.id)
-    if (existing) {
-      onStateChange({
-        orderItems: state.orderItems.map(i =>
+    const items = orderItemsRef.current
+    const existing = items.find(i => i.product_id === product.id)
+    const nextItems = existing
+      ? items.map(i =>
           i.product_id === product.id
             ? { ...i, quantity: i.quantity + 1, subtotal: (i.quantity + 1) * i.unit_price }
             : i
-        ),
-      })
-    } else {
-      onStateChange({
-        orderItems: [...state.orderItems, {
+        )
+      : [...items, {
           key: `item-${product.id}`,
           product_id: product.id,
           product_name: product.name,
@@ -63,9 +72,9 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
           unit_price: product.sale_price,
           unit: product.unit,
           subtotal: product.sale_price,
-        }],
-      })
-    }
+        }]
+    orderItemsRef.current = nextItems
+    onStateChange({ orderItems: nextItems })
   }
 
   // 尝试扫码添加，如果成功返回 true
@@ -92,65 +101,55 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
     return false
   }
 
-  // 搜索商品
-  const searchProducts = async (keyword: string) => {
-    if (!keyword.trim()) {
-      onProductsUpdate([])
-      return
-    }
-    setSearchLoading(true)
-    try {
-      const res = await inventoryApi.getProducts(1, 20, { keyword, onlyActive: true })
-      onProductsUpdate(res.items || [])
-    } finally {
-      setSearchLoading(false)
-    }
-  }
-
   // 输入变化时
   const handleInputChange = (val: string) => {
     setInputValue(val)
-    // 同时搜索商品
     searchProducts(val)
   }
 
-  // 回车或点击搜索按钮
-  const handleSearch = async () => {
-    const val = inputValue.trim()
-    if (!val) return
+  const resetInput = () => {
+    setInputValue('')
+    clearSearch()
+  }
 
-    // 先尝试扫码
-    const scanned = await tryScanAdd(val)
-    if (scanned) {
-      setInputValue('')
-      onProductsUpdate([])
-      setTimeout(() => inputRef.current?.focus(), 100)
+  const focusInput = () => setTimeout(() => inputRef.current?.focus(), 100)
+
+  // 回车或点击搜索按钮
+  const handleSearch = async (text: string) => {
+    const val = text.trim()
+    if (!val || justSelected.current) return
+    // 立即清空，扫码枪紧接着扫下一件时不会和这一件的内容连在一起
+    resetInput()
+
+    if (await tryScanAdd(val)) {
+      focusInput()
       return
     }
 
-    // 扫码失败，如果搜索结果只有一个，直接添加
-    if (state.products.length === 1) {
-      const product = state.products[0]
-      addItem(product)
-      message.success(`已添加: ${product.name}`)
-      setInputValue('')
-      onProductsUpdate([])
-    } else if (state.products.length === 0) {
+    // 不是条码：按当前内容重新搜索，不用输入过程中残留的结果
+    setInputValue(current => current || val) // 等待期间已开始输入下一件时不覆盖
+    const found = await searchProducts(val)
+    if (found?.length === 1) {
+      addItem(found[0])
+      message.success(`已添加: ${found[0].name}`)
+      resetInput()
+    } else if (found?.length === 0) {
       message.info('未找到商品，可手动添加')
     }
-    setTimeout(() => inputRef.current?.focus(), 100)
+    focusInput()
   }
 
   // 选择下拉项
   const handleSelect = (productId: number) => {
+    justSelected.current = true
+    setTimeout(() => { justSelected.current = false }, 0)
     const product = state.products.find(p => p.id === productId)
     if (product) {
       addItem(product)
       message.success(`已添加: ${product.name}`)
     }
-    setInputValue('')
-    onProductsUpdate([])
-    setTimeout(() => inputRef.current?.focus(), 100)
+    resetInput()
+    focusInput()
   }
 
   const handleRemoveItem = (productId: number) => {
@@ -193,20 +192,30 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
   }
 
   const handleAddProductSubmit = async () => {
+    let values: ProductCreate
     try {
-      const values = await productForm.validateFields()
-      // 隐私模式下，进货价默认设为0
-      if (isPrivacyMode && values.purchase_price === undefined) {
-        values.purchase_price = 0
-      }
-      await inventoryApi.createProduct(values as ProductCreate)
-      message.success('商品添加成功')
-      setProductModalOpen(false)
-      productForm.resetFields()
+      values = await productForm.validateFields()
+    } catch {
+      return // 表单已在字段下方提示
+    }
+    // 隐私模式下不显示进货价，先按 0 保存
+    const costMissing = isPrivacyMode && values.purchase_price === undefined
+    try {
+      await inventoryApi.createProduct(costMissing ? { ...values, purchase_price: 0 } : values)
+    } catch {
+      return // 失败原因已由 api 拦截器提示
+    }
+    message.success('商品添加成功')
+    if (costMissing) {
+      message.warning('还没有填写进货价，请稍后在商品管理里补上，否则利润会算高', 6)
+    }
+    setProductModalOpen(false)
+    productForm.resetFields()
+    try {
       const prodRes = await inventoryApi.getProducts(1, 100, { onlyActive: true })
       onProductsUpdate(prodRes.items || [])
     } catch {
-      message.error('添加失败')
+      // 商品已建好，只是刷新列表失败，搜索时会重新查
     }
   }
 
@@ -215,7 +224,7 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
     {
       title: '数量', dataIndex: 'quantity', key: 'quantity', width: 120,
       render: (qty: number, record: OrderItem) => (
-        <InputNumber min={1} value={qty} onChange={v => handleQuantityChange(record.product_id, v || 1)} size="small" style={{ width: 80 }} />
+        <InputNumber min={1} precision={0} value={qty} onChange={v => handleQuantityChange(record.product_id, v || 1)} size="small" style={{ width: 80 }} />
       ),
     },
     {
@@ -284,13 +293,13 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
           style={{ width: '100%' }}
           value={inputValue}
           options={options}
+          defaultActiveFirstOption={false}
           onSearch={handleInputChange}
           onSelect={(val) => {
             if (val === 'add_new') {
               productForm.setFieldsValue({ name: inputValue })
               setProductModalOpen(true)
-              setInputValue('')
-              onProductsUpdate([])
+              resetInput()
             } else {
               handleSelect(Number(val))
             }
@@ -304,12 +313,11 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
           <Input.Search
             className="scan-add-search"
             placeholder="扫码或搜索商品名称"
-            prefix={<ScanOutlined />}
+            // 不能给 Input.Search 传 loading：加载中它会忽略回车，扫码枪输入快就会漏扫
+            prefix={searchLoading ? <LoadingOutlined /> : <ScanOutlined />}
             enterButton={<><SearchOutlined /> 添加</>}
             size="large"
-            loading={searchLoading}
             onSearch={handleSearch}
-            onPressEnter={handleSearch}
           />
         </AutoComplete>
         <div className="scan-hint" style={{ marginTop: 8 }}>
