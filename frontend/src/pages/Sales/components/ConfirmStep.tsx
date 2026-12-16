@@ -38,7 +38,9 @@ export function ConfirmStep({ state, onStateChange, onPrev }: StepProps) {
   const { selectedCustomer } = state
   const totalAmount = state.orderItems.reduce((sum, i) => sum + i.subtotal, 0)
   // 按分计算，避免 0.3 - 0.1 - 0.2 得到极小的负数
-  const finalCents = toCents(totalAmount) - toCents(state.discountAmount) - toCents(state.subsidyAmount)
+  const tradeInCents = state.oldAppliances.reduce((sum, o) => sum + toCents(o.recycle_price || 0), 0)
+  const tradeInAmount = tradeInCents / 100
+  const finalCents = toCents(totalAmount) - toCents(state.discountAmount) - toCents(state.subsidyAmount) - tradeInCents
   const finalAmount = finalCents / 100
   // 填好优惠后返回上一步删减商品，就会出现这种情况
   const isOverDiscounted = finalCents < 0
@@ -136,7 +138,7 @@ export function ConfirmStep({ state, onStateChange, onPrev }: StepProps) {
               <span style={{ color: '#595959' }}>优惠金额</span>
               <InputNumber
                 min={0}
-                max={Math.max(0, totalAmount - state.subsidyAmount)}
+                max={Math.max(0, totalAmount - state.subsidyAmount - tradeInAmount)}
                 value={state.discountAmount}
                 onChange={v => onStateChange({ discountAmount: v || 0 })}
                 prefix="¥"
@@ -148,7 +150,7 @@ export function ConfirmStep({ state, onStateChange, onPrev }: StepProps) {
               <span style={{ color: '#595959' }}>国补金额</span>
               <InputNumber
                 min={0}
-                max={Math.max(0, totalAmount - state.discountAmount)}
+                max={Math.max(0, totalAmount - state.discountAmount - tradeInAmount)}
                 value={state.subsidyAmount}
                 onChange={v => onStateChange({ subsidyAmount: v || 0 })}
                 prefix="¥"
@@ -156,6 +158,12 @@ export function ConfirmStep({ state, onStateChange, onPrev }: StepProps) {
                 style={{ width: 160 }}
               />
             </div>
+            {tradeInCents > 0 && (
+              <div style={settleRow}>
+                <span style={{ color: '#595959' }}>旧电器抵扣</span>
+                <span style={{ fontWeight: 600, color: '#1f2937' }}>-¥{tradeInAmount.toFixed(2)}</span>
+              </div>
+            )}
             <div style={{ borderTop: '1px dashed #e3e7ee', margin: '14px 0' }} />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <span style={{ color: '#595959', fontWeight: 500 }}>客户实付</span>
@@ -168,7 +176,7 @@ export function ConfirmStep({ state, onStateChange, onPrev }: StepProps) {
       </Row>
 
       {isOverDiscounted && (
-        <Alert type="error" showIcon message="优惠和国补之和超过商品总额，请修改后再开单" style={{ marginTop: 16 }} />
+        <Alert type="error" showIcon message="优惠、国补和旧电器抵扣之和超过商品总额，请修改后再开单" style={{ marginTop: 16 }} />
       )}
 
       <StepFooter>

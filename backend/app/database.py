@@ -124,6 +124,7 @@ def _migrate_add_columns(engine):
         ("sales_orders", "customer_phone", sqlalchemy.String(20)),
         ("sales_orders", "customer_address", sqlalchemy.String(500)),
         ("sales_orders", "subsidy_amount", sqlalchemy.Numeric(10, 2)),
+        ("sales_orders", "trade_in_amount", sqlalchemy.Numeric(10, 2)),
         ("sales_orders", "created_by", sqlalchemy.Integer()),
         ("sales_orders", "cancel_reason", sqlalchemy.String(255)),
         ("sales_orders", "cancelled_at", sqlalchemy.DateTime()),
@@ -157,4 +158,5 @@ def _migrate_add_columns(engine):
         # 回填：新增列对已有行为 NULL，需补默认值，避免被当成停用/异常
         conn.execute(sqlalchemy.text("UPDATE products SET status = 1 WHERE status IS NULL"))
         conn.execute(sqlalchemy.text("UPDATE sales_orders SET subsidy_amount = 0 WHERE subsidy_amount IS NULL"))
+        conn.execute(sqlalchemy.text("UPDATE sales_orders SET trade_in_amount = 0 WHERE trade_in_amount IS NULL"))
         conn.commit()

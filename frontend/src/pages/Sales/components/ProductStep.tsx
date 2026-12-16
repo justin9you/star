@@ -171,7 +171,7 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
     try {
       const values = await oldForm.validateFields()
       const oldWh = state.warehouses.find(w => w.type === '旧货专用仓')
-      onStateChange({ oldAppliances: [...state.oldAppliances, { ...values, warehouse_id: oldWh?.id }] })
+      onStateChange({ oldAppliances: [...state.oldAppliances, { ...values, recycle_price: values.recycle_price ?? 0, warehouse_id: oldWh?.id }] })
       setOldApplianceModalOpen(false)
       oldForm.resetFields()
       message.success('已添加旧电器')

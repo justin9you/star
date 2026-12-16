@@ -192,6 +192,10 @@ export default function OrderList() {
       render: (v: number) => v ? `¥${v.toFixed(2)}` : '-'
     },
     {
+      title: '旧机抵扣', dataIndex: 'trade_in_amount', key: 'trade_in_amount', width: 90,
+      render: (v?: number) => v ? `¥${v.toFixed(2)}` : '-'
+    },
+    {
       title: '实收', dataIndex: 'final_amount', key: 'final_amount', width: 100,
       render: (v: number) => <strong>¥{v.toFixed(2)}</strong>
     },
@@ -282,7 +286,7 @@ export default function OrderList() {
         dataSource={orders}
         rowKey="id"
         loading={loading}
-        scroll={{ x: 1400 }}
+        scroll={{ x: 1490 }}
         rowClassName={(record) => record.id === highlightId ? 'highlight-row' : ''}
         pagination={{
           current: page,
@@ -310,6 +314,9 @@ export default function OrderList() {
               <Descriptions.Item label="总金额">¥{detailOrder.total_amount?.toFixed(2)}</Descriptions.Item>
               <Descriptions.Item label="优惠">¥{detailOrder.discount_amount?.toFixed(2)}</Descriptions.Item>
               <Descriptions.Item label="国补">¥{(detailOrder.subsidy_amount || 0).toFixed(2)}</Descriptions.Item>
+              {!!detailOrder.trade_in_amount && (
+                <Descriptions.Item label="旧机抵扣">¥{detailOrder.trade_in_amount.toFixed(2)}</Descriptions.Item>
+              )}
               <Descriptions.Item label="实收"><strong>¥{detailOrder.final_amount?.toFixed(2)}</strong></Descriptions.Item>
               <Descriptions.Item label="付款状态">
                 <Tag color={PAYMENT_STATUS_MAP[detailOrder.payment_status]?.color}>

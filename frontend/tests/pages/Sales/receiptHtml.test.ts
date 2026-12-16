@@ -46,6 +46,14 @@ describe('buildReceiptHtml - 文本字段转义', () => {
     expect(html).toContain('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;')
   })
 
+  it('有抵扣金额时列在合计里；旧订单没有抵扣，不显示', () => {
+    const old_appliances = [{ category: '旧冰箱', recycle_price: 30 }]
+    const html = receiptWith({ old_appliances, trade_in_amount: 30, final_amount: 70 })
+    expect(html).toMatch(/旧电器抵扣<\/span><span class="v">-¥30\.00/)
+    expect(html).toContain('柒拾元整')
+    expect(receiptWith({ old_appliances, trade_in_amount: 0 })).not.toContain('旧电器抵扣')
+  })
+
   it('正常内容照常显示', () => {
     const html = receiptWith({ remark: '送货上门' })
     expect(html).toContain('张三')

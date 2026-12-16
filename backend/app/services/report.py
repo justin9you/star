@@ -86,8 +86,8 @@ def get_profit_stats(db: Session, start_date: date, end_date: date) -> dict:
     cost = Decimal("0")
 
     for o in orders:
-        # 店里真实收入 = 客户实付 + 国补返款（= 总额 - 优惠），否则利润会被国补低估
-        revenue += o.final_amount + (o.subsidy_amount or Decimal("0"))
+        # 店里真实收入 = 客户实付 + 国补返款 + 作价收进的旧电器（= 总额 - 优惠），否则利润会被低估
+        revenue += o.final_amount + (o.subsidy_amount or ZERO) + (o.trade_in_amount or ZERO)
         for item in o.items:
             # 优先用成交时的成本快照；旧数据无快照时回退到当前进货价
             if item.cost_price is not None and item.cost_price > 0:

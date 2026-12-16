@@ -109,7 +109,7 @@ describe('开单 - 确认页金额', () => {
 
   it('优惠加国补超过商品总额时说明原因，不能提交', () => {
     render(<Harness step="confirm" initial={{ ...selected, discountAmount: 300 }} />)
-    expect(screen.getByText(/优惠和国补之和超过商品总额/)).toBeInTheDocument()
+    expect(screen.getByText(/之和超过商品总额/)).toBeInTheDocument()
     expect(submit()).toBeDisabled()
   })
 
@@ -118,5 +118,23 @@ describe('开单 - 确认页金额', () => {
     render(<Harness step="confirm" initial={{ ...selected, orderItems, discountAmount: 0.1, subsidyAmount: 0.2 }} />)
     expect(screen.getByText('¥0.00')).toBeInTheDocument()
     expect(submit()).toBeEnabled()
+  })
+
+  it('旧电器抵扣价从客户实付里扣，并单独列出', () => {
+    const oldAppliances = [{ category: '旧冰箱', recycle_price: 30 }, { category: '旧空调', recycle_price: 20.5 }, { category: '旧电视' }]
+    render(<Harness step="confirm" initial={{ ...selected, oldAppliances, discountAmount: 10, subsidyAmount: 40 }} />)
+    expect(screen.getByText('旧电器抵扣').parentElement).toHaveTextContent('-¥50.50')
+    expect(screen.getByText('客户实付').parentElement).toHaveTextContent('¥99.50')
+  })
+
+  it('没有旧电器时不显示抵扣一行', () => {
+    render(<Harness step="confirm" initial={selected} />)
+    expect(screen.queryByText('旧电器抵扣')).not.toBeInTheDocument()
+  })
+
+  it('抵扣价超过商品总额时说明原因，不能提交', () => {
+    render(<Harness step="confirm" initial={{ ...selected, oldAppliances: [{ category: '旧冰箱', recycle_price: 201 }] }} />)
+    expect(screen.getByText(/旧电器抵扣之和超过商品总额/)).toBeInTheDocument()
+    expect(submit()).toBeDisabled()
   })
 })

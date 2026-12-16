@@ -89,6 +89,7 @@ export interface SalesOrder {
   total_amount: number;
   discount_amount: number;
   subsidy_amount?: number;
+  trade_in_amount?: number;
   final_amount: number;
   payment_status: string;
   paid_amount?: number;

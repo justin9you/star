@@ -129,6 +129,7 @@ async def list_orders(
             "customer_name": customer_name, "customer_phone": customer_phone, "customer_address": customer_address,
             "total_amount": float(o.total_amount), "discount_amount": float(o.discount_amount),
             "subsidy_amount": float(o.subsidy_amount or 0),
+            "trade_in_amount": float(o.trade_in_amount or 0),
             "final_amount": float(o.final_amount), "payment_status": o.payment_status,
             "paid_amount": float(sales_service.get_payment_total(db, o.id)),
             "status": o.status, "remark": o.remark, "created_at": o.created_at.isoformat(),
@@ -206,6 +207,7 @@ async def get_order(order_id: int, db: Session = Depends(get_db)):
         "customer_name": customer_name, "customer_phone": customer_phone, "customer_address": customer_address,
         "total_amount": float(o.total_amount), "discount_amount": float(o.discount_amount),
         "subsidy_amount": float(o.subsidy_amount or 0),
+        "trade_in_amount": float(o.trade_in_amount or 0),
         "final_amount": float(o.final_amount), "payment_status": o.payment_status,
         "paid_amount": paid_amount,
         "status": o.status, "remark": o.remark, "created_at": o.created_at.isoformat(),
@@ -284,6 +286,7 @@ async def print_order(order_id: int, db: Session = Depends(get_db)):
         "total_amount": float(o.total_amount),
         "discount_amount": float(o.discount_amount),
         "subsidy_amount": float(o.subsidy_amount or 0),
+        "trade_in_amount": float(o.trade_in_amount or 0),
         "final_amount": float(o.final_amount),
         "remark": o.remark or "",
         "created_at": o.created_at.strftime("%Y-%m-%d %H:%M:%S")

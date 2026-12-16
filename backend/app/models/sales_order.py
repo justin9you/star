@@ -40,7 +40,9 @@ class SalesOrder(Base):
     total_amount = Column(Numeric(10, 2), default=0, comment="总金额")
     discount_amount = Column(Numeric(10, 2), default=0, comment="优惠金额")
     subsidy_amount = Column(Numeric(10, 2), default=0, comment="国补金额（政府返款，客户少付）")
-    final_amount = Column(Numeric(10, 2), default=0, comment="最终金额（客户实付=总额-优惠-国补）")
+    # 旧订单没有这笔（当时不从实付里扣），为 0
+    trade_in_amount = Column(Numeric(10, 2), default=0, comment="以旧换新抵扣金额（本单旧电器抵扣价之和）")
+    final_amount = Column(Numeric(10, 2), default=0, comment="最终金额（客户实付=总额-优惠-国补-旧电器抵扣）")
     payment_status = Column(String(20), default=PaymentStatus.UNPAID.value, comment="收款状态")
     status = Column(String(20), default=OrderStatus.ACTIVE.value, comment="订单状态")
     remark = Column(String(255), comment="备注")

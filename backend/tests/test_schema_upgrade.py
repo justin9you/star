@@ -41,6 +41,7 @@ def test_adds_missing_columns_and_tables_and_can_run_again(old_db, engine_for):
     database.upgrade_schema(engine)
     assert {"barcode", "status"} <= _columns(old_db, "products")
     assert "gift_quantity" in _columns(old_db, "inventory")
+    assert "trade_in_amount" in _columns(old_db, "sales_orders")
     assert _columns(old_db, "stock_ledger")
 
 

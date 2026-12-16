@@ -103,6 +103,7 @@ table.items, table.old { width: 100%; border-collapse: collapse; }
     <div class="row"><span>商品总额</span><span class="v">¥${Number(d.total_amount).toFixed(2)}</span></div>
     ${Number(d.discount_amount) > 0 ? `<div class="row"><span>优惠金额</span><span class="v">-¥${Number(d.discount_amount).toFixed(2)}</span></div>` : ''}
     ${Number(d.subsidy_amount) > 0 ? `<div class="row"><span>国补金额</span><span class="v">-¥${Number(d.subsidy_amount).toFixed(2)}</span></div>` : ''}
+    ${Number(d.trade_in_amount) > 0 ? `<div class="row"><span>旧电器抵扣</span><span class="v">-¥${Number(d.trade_in_amount).toFixed(2)}</span></div>` : ''}
     <div class="grand"><span class="lbl">客户实付</span><span class="amt">¥${Number(d.final_amount).toFixed(2)}</span></div>
   </div>
 </div>

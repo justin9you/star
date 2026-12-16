@@ -136,6 +136,7 @@ class SalesOrderResponse(BaseModel):
     total_amount: Decimal
     discount_amount: Decimal
     subsidy_amount: Decimal = Decimal("0")
+    trade_in_amount: Decimal = Decimal("0")
     final_amount: Decimal
     payment_status: str
     status: str

@@ -340,6 +340,9 @@ def create_sales_orders(db: Session, products, customers, warehouses):
                     recycle_date=order_date,
                 )
                 db.add(old_appliance)
+                order.trade_in_amount = min(old_appliance.recycle_price, order.final_amount)
+                old_appliance.recycle_price = order.trade_in_amount
+                order.final_amount -= order.trade_in_amount
                 old_appliances_count += 1
 
             orders_count += 1

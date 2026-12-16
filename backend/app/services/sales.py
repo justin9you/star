@@ -145,12 +145,13 @@ def create_order(db: Session, customer_id: int, items: list[dict],
             "subtotal": subtotal
         })
 
-    # 客户实付 = 总额 - 优惠 - 国补（国补由政府/平台返款，店里另收）
+    # 客户实付 = 总额 - 优惠 - 国补 - 旧电器抵扣（国补由政府/平台返款，店里另收）
     discount_amount = Decimal(str(discount_amount or 0))
     subsidy_amount = Decimal(str(subsidy_amount or 0))
-    final_amount = total_amount - discount_amount - subsidy_amount
+    trade_in_amount = sum((Decimal(str(old.get("recycle_price") or 0)) for old in old_appliances or []), Decimal("0"))
+    final_amount = total_amount - discount_amount - subsidy_amount - trade_in_amount
     if final_amount < 0:
-        raise ValueError("优惠和国补之和不能超过商品总额")
+        raise ValueError("优惠、国补和旧电器抵扣之和不能超过商品总额")
     order_no = generate_order_no(db)
 
     # 创建订单（包含客户快照）
@@ -163,8 +164,10 @@ def create_order(db: Session, customer_id: int, items: list[dict],
         total_amount=total_amount,
         discount_amount=discount_amount,
         subsidy_amount=subsidy_amount,
+        trade_in_amount=trade_in_amount,
         final_amount=final_amount,
-        payment_status=PaymentStatus.UNPAID.value,
+        # 收款金额必须大于 0，实付为 0 的单没有款可收，直接算已付款
+        payment_status=PaymentStatus.UNPAID.value if final_amount > 0 else PaymentStatus.PAID.value,
         status=OrderStatus.ACTIVE.value,
         remark=remark,
         created_by=user_id
@@ -250,7 +253,7 @@ def create_order(db: Session, customer_id: int, items: list[dict],
                 category=old["category"],
                 brand=old.get("brand"),
                 condition=old.get("condition", "旧"),
-                recycle_price=Decimal(str(old.get("recycle_price", 0))),
+                recycle_price=Decimal(str(old.get("recycle_price") or 0)),
                 warehouse_id=old_warehouse.id,
                 remark=old.get("remark")
             )
