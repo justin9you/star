@@ -28,7 +28,7 @@
 | 后端 | Python + FastAPI + SQLAlchemy |
 | 数据库 | SQLite |
 | 测试 | pytest (后端) + vitest (前端) |
-| 部署 | 本地单机版，解压即用 |
+| 部署 | 本地单机版，双击 scripts\dev.bat 启动 |
 
 ## 快速开始
 
@@ -71,12 +71,6 @@ cd frontend
 pnpm test
 ```
 
-### 生产构建
-
-```bash
-scripts/build.bat
-```
-
 ## 项目结构
 
 ```
@@ -116,9 +110,8 @@ star/
 │   ├── PRD.md                # 产品需求文档
 │   └── PROJECT-CREATION.md   # 项目创建指南
 ├── scripts/                   # 部署脚本
-│   ├── build.bat             # 打包脚本
-│   ├── dev.bat               # 开发启动
-│   └── start.bat             # 生产启动
+│   ├── dev.bat               # 启动系统
+│   └── reset-password.bat    # 重置登录密码
 ├── .env.example               # 环境变量模板
 └── README.md
 ```
@@ -128,7 +121,7 @@ star/
 ### 数据联动
 
 - ✅ 销售商品 → 自动扣减库存
-- ✅ 以旧换新 → 自动增加旧货库存
+- ✅ 以旧换新 → 自动增加旧货库存，抵扣价从客户实付里扣
 - ✅ 采购入库 → 自动增加库存
 - ✅ 销售单作废 → 自动恢复库存
 

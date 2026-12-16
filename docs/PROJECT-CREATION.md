@@ -9,7 +9,7 @@
 |------|-----|
 | **项目名称** | 亚星电子销售管理系统 |
 | **技术栈** | 前端: TypeScript + React + Vite + Ant Design / 后端: Python + FastAPI / 数据库: SQLite |
-| **部署方式** | 本地单机版,解压即用,Windows 优先适配 |
+| **部署方式** | 本地单机版,双击 scripts\dev.bat 启动,Windows 优先适配 |
 | **核心模块** | 库存管理、销售管理、报表统计 |
 | **开发状态** | ✅ 已完成开发 |
 | **仓库地址** | https://github.com/justin9you/star |
@@ -216,8 +216,8 @@ yaxing-sales-system/                # 亚星电子销售管理系统
 │   ├── API.md                      # API 接口文档
 │   └── USER-GUIDE.md              # 用户使用说明
 ├── scripts/                         # 部署脚本
-│   ├── build.bat                   # Windows 打包脚本
-│   └── start.bat                   # 启动脚本
+│   ├── dev.bat                     # 启动系统
+│   └── reset-password.bat          # 重置登录密码
 ├── .env.example                     # 环境变量示例
 ├── .gitignore
 └── README.md
@@ -533,47 +533,9 @@ git push origin feature/auth
    🤖 Generated with [Claude Code](https://claude.com/claude-code)
    ```
 
-### 6.3 本地打包部署
+### 6.3 本地部署
 
-本项目为本地单机版,使用以下脚本打包部署：
-
-#### Windows 打包脚本 (scripts/build.bat)
-
-```batch
-@echo off
-echo === 亚星电子销售管理系统 - 打包 ===
-
-REM 1. 构建前端
-cd frontend
-call pnpm install
-call pnpm build
-cd ..
-
-REM 2. 安装后端依赖
-cd backend
-pip install -r requirements.txt
-pip install pyinstaller
-pyinstaller --onefile --name yaxing-server app/main.py
-cd ..
-
-REM 3. 组装发布包
-mkdir dist\yaxing-sales-system
-xcopy frontend\dist dist\yaxing-sales-system\frontend\ /E /I
-copy backend\dist\yaxing-server.exe dist\yaxing-sales-system\
-copy scripts\start.bat dist\yaxing-sales-system\
-
-echo === 打包完成 ===
-```
-
-#### 启动脚本 (scripts/start.bat)
-
-```batch
-@echo off
-echo 正在启动亚星电子销售管理系统...
-start "" yaxing-server.exe
-timeout /t 2 >nul
-start http://127.0.0.1:8000
-```
+本项目为本地单机版，双击 `scripts\dev.bat` 启动前后端，浏览器访问 http://localhost:8082 。
 
 ### 6.4 部署前最终检查
 
@@ -662,7 +624,7 @@ gh issue list
 7. [ ] **代码审查** - 启动 code-reviewer 代理
 8. [ ] **安全审查** - 启动 security-reviewer 代理 (JWT 认证、数据备份)
 9. [ ] **提交** - 遵循 Git 工作流
-10. [ ] **打包部署** - 执行 build.bat 打包,测试解压即用
+10. [ ] **部署** - 执行 dev.bat,测试前后端能正常启动
 11. [ ] **用户文档** - 编写 USER-GUIDE.md (开单/入库/打印/导出操作说明)
 
 ---
