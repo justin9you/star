@@ -24,7 +24,7 @@ interface OrderItem {
 }
 
 /** 扫码接口返回 is_active，商品列表接口返回 status；老数据没有值时视为上架 */
-type PurchasableProduct = Product & { is_active?: boolean }
+type PurchasableProduct = Product & { is_active?: boolean; same_code_count?: number }
 const isDisabled = (p: PurchasableProduct) => p.is_active === false || p.status === false
 
 export default function PurchaseOrder() {
@@ -33,7 +33,7 @@ export default function PurchaseOrder() {
   const [items, setItems] = useState<OrderItem[]>([])
   const [inputValue, setInputValue] = useState('')
   const [products, setProducts] = useState<Product[]>([])
-  const { loading: searchLoading, search: searchProducts, clear: clearSearch } = useProductSearch({ onResults: setProducts })
+  const { loading: searchLoading, search: searchProducts, clear: clearSearch, showList, listProps } = useProductSearch({ onResults: setProducts })
   // 回车选中下拉项时，同一次按键还会触发搜索，用它拦掉后者
   const justSelected = useRef(false)
   const [supplierName, setSupplierName] = useState('')
@@ -73,7 +73,10 @@ export default function PurchaseOrder() {
     try {
       const res = await inventoryApi.scanProduct(code)
       if (res.data) {
-        addProduct(res.data as unknown as PurchasableProduct)
+        const product = res.data as unknown as PurchasableProduct
+        // 几个商品共用这个条形码：转为搜索，列出来让用户选
+        if ((product.same_code_count ?? 1) > 1) return false
+        addProduct(product)
         return true
       }
     } catch {
@@ -145,6 +148,7 @@ export default function PurchaseOrder() {
         resetInput()
       } else {
         message.info(`找到 ${found.length} 个商品，请从列表中选择`)
+        showList()
       }
     }
     focusInput()
@@ -325,6 +329,7 @@ export default function PurchaseOrder() {
 
       <div style={{ marginBottom: 16 }}>
         <AutoComplete
+          {...listProps}
           ref={inputRef}
           size="large"
           style={{ width: '100%', maxWidth: 500 }}

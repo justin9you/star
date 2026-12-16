@@ -15,11 +15,14 @@ interface Options {
  */
 export function useProductSearch({ onlyActive, onResults }: Options) {
   const [loading, setLoading] = useState(false)
+  // 按回车时组件会自动收起列表；搜到多个需要用户选时，由 showList 重新打开
+  const [listOpen, setListOpen] = useState(false)
   const latestRequest = useRef(0)
 
   const clear = () => {
     latestRequest.current += 1
     setLoading(false)
+    setListOpen(false)
     onResults([])
   }
 
@@ -46,5 +49,9 @@ export function useProductSearch({ onlyActive, onResults }: Options) {
     }
   }
 
-  return { loading, search, clear }
+  return {
+    loading, search, clear,
+    showList: () => setListOpen(true),
+    listProps: { open: listOpen, onOpenChange: setListOpen },
+  }
 }

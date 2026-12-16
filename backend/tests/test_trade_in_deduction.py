@@ -62,6 +62,15 @@ def test_trade_in_is_deducted_together_with_discount_and_subsidy(create, detail,
         assert {k: data[k] for k in expected} == expected
 
 
+def test_receipt_data_includes_the_old_appliance_remark(client, auth_headers, shop, detail):
+    order_id = client.post(ORDERS, headers=auth_headers, json={
+        "customer_id": shop["customer_id"],
+        "items": [{"product_id": shop["product_id"], "quantity": 1, "unit_price": 200}],
+        "old_appliances": [{"category": "旧冰箱", "recycle_price": 30, "remark": "海尔 8成新"}],
+    }).json()["data"]["id"]
+    assert detail(order_id, "/print")["old_appliances"][0]["remark"] == "海尔 8成新"
+
+
 def test_order_is_paid_after_collecting_the_deducted_amount(create, detail, client, auth_headers, test_db):
     order_id = create(50).json()["data"]["id"]
     pay = lambda amount: client.post(f"{ORDERS}/{order_id}/payments", headers=auth_headers,

@@ -9,6 +9,7 @@ import type { StepProps, OrderItem, SalesOrderState } from '../types'
 import type { ProductCreate } from '../../../types/inventory'
 import { StepFooter } from './StepFooter'
 import { MAX_LEN } from '../../../constants/formLimits'
+import { warnSharedBarcode } from '../../../utils/barcodeNotice'
 
 const ITEM_COLUMNS = [
   { title: '商品名称', dataIndex: 'product_name', key: 'product_name', ellipsis: true },
@@ -24,7 +25,7 @@ interface ProductStepProps extends StepProps {
 export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUpdate }: ProductStepProps) {
   const [inputValue, setInputValue] = useState('')
   const [noStockWarning, setNoStockWarning] = useState<string | null>(null)
-  const { loading: searchLoading, search: searchProducts, clear: clearSearch } = useProductSearch({
+  const { loading: searchLoading, search: searchProducts, clear: clearSearch, showList, listProps } = useProductSearch({
     onlyActive: true,
     onResults: onProductsUpdate,
   })
@@ -82,7 +83,9 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
     try {
       const res = await inventoryApi.scanProduct(code)
       if (res.data) {
-        const product = res.data as { id: number; name: string; sale_price: number; unit: string; has_stock: boolean; is_active: boolean }
+        const product = res.data as { id: number; name: string; sale_price: number; unit: string; has_stock: boolean; is_active: boolean; same_code_count?: number }
+        // 几个商品共用这个条形码：转为搜索，列出来让用户选
+        if ((product.same_code_count ?? 1) > 1) return false
         if (!product.is_active) {
           setNoStockWarning(`"${product.name}" 已停用，不能销售`)
           return true
@@ -135,6 +138,10 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
       resetInput()
     } else if (found?.length === 0) {
       message.info('未找到商品，可手动添加')
+      showList()
+    } else if (found) {
+      message.info(`找到 ${found.length} 个商品，请从列表中选择`)
+      showList()
     }
     focusInput()
   }
@@ -201,7 +208,8 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
     // 隐私模式下不显示进货价，先按 0 保存
     const costMissing = isPrivacyMode && values.purchase_price === undefined
     try {
-      await inventoryApi.createProduct(costMissing ? { ...values, purchase_price: 0 } : values)
+      const res = await inventoryApi.createProduct(costMissing ? { ...values, purchase_price: 0 } : values)
+      warnSharedBarcode(res)
     } catch {
       return // 失败原因已由 api 拦截器提示
     }
@@ -289,6 +297,7 @@ export function ProductStep({ state, onStateChange, onNext, onPrev, onProductsUp
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, marginBottom: 16 }}>
         <div style={{ flex: 1, maxWidth: 500 }}>
         <AutoComplete
+          {...listProps}
           ref={inputRef}
           style={{ width: '100%' }}
           value={inputValue}

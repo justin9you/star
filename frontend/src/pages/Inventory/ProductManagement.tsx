@@ -5,6 +5,9 @@ import { QRCodeSVG } from 'qrcode.react'
 import JsBarcode from 'jsbarcode'
 import { inventoryApi } from '../../services/inventoryApi'
 import { usePrivacyStore } from '../../stores/privacyStore'
+import { useElderModeStore } from '../../stores/elderModeStore'
+import { warnSharedBarcode } from '../../utils/barcodeNotice'
+import { scaleColumns, tableScale } from '../../utils/elderTable'
 import type { Product, ProductCreate, Brand, Category } from '../../types/inventory'
 import { MAX_LEN } from '../../constants/formLimits'
 
@@ -62,6 +65,7 @@ export default function ProductManagement() {
   const [codeProduct, setCodeProduct] = useState<Product | null>(null)
   const [form] = Form.useForm()
   const { isPrivacyMode } = usePrivacyStore()
+  const { isElderMode } = useElderModeStore()
 
   useEffect(() => {
     loadProducts()
@@ -109,7 +113,7 @@ export default function ProductManagement() {
       message.success('删除成功')
       loadProducts()
     } catch {
-      message.error('删除失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     }
   }
 
@@ -125,7 +129,7 @@ export default function ProductManagement() {
       message.success(nextStatus ? '已上架' : '已停用')
       loadProducts()
     } catch {
-      message.error('操作失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     }
   }
 
@@ -133,34 +137,36 @@ export default function ProductManagement() {
     try {
       const values = await form.validateFields()
       if (editingProduct) {
-        await inventoryApi.updateProduct(editingProduct.id, values)
+        const res = await inventoryApi.updateProduct(editingProduct.id, values)
         message.success('更新成功')
+        warnSharedBarcode(res)
       } else {
-        await inventoryApi.createProduct(values as ProductCreate)
+        const res = await inventoryApi.createProduct(values as ProductCreate)
         message.success('创建成功')
+        warnSharedBarcode(res)
       }
       setModalOpen(false)
       loadProducts()
     } catch {
-      message.error('操作失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     }
   }
 
   const columns = [
     { title: 'ID', dataIndex: 'id', key: 'id', width: 60 },
-    { title: '商品名称', dataIndex: 'name', key: 'name', ellipsis: true },
-    { title: '品牌', dataIndex: 'brand_name', key: 'brand_name', width: 120, ellipsis: true },
-    { title: '类型', dataIndex: 'category_name', key: 'category_name', width: 120, ellipsis: true },
-    { title: '规格', dataIndex: 'spec', key: 'spec', ellipsis: true },
-    { title: '进货价', dataIndex: 'purchase_price', key: 'purchase_price', render: (v: number) => `¥${v}` },
-    { title: '销售价', dataIndex: 'sale_price', key: 'sale_price', render: (v: number) => `¥${v}` },
+    { title: '商品名称', dataIndex: 'name', key: 'name', width: 220, ellipsis: true },
+    { title: '品牌', dataIndex: 'brand_name', key: 'brand_name', width: 90, ellipsis: true },
+    { title: '类型', dataIndex: 'category_name', key: 'category_name', width: 90, ellipsis: true },
+    { title: '规格', dataIndex: 'spec', key: 'spec', width: 90, ellipsis: true },
+    { title: '进货价', dataIndex: 'purchase_price', key: 'purchase_price', width: 90, render: (v: number) => `¥${v}` },
+    { title: '销售价', dataIndex: 'sale_price', key: 'sale_price', width: 90, render: (v: number) => `¥${v}` },
     { title: '单位', dataIndex: 'unit', key: 'unit', width: 60 },
     {
-      title: '二维码', dataIndex: 'qr_code', key: 'qr_code', width: 100,
+      title: '二维码', dataIndex: 'qr_code', key: 'qr_code', width: 180,
       render: (qr: string) => qr ? <Tag color="blue">{qr}</Tag> : '-'
     },
     {
-      title: '条形码', dataIndex: 'barcode', key: 'barcode', width: 120,
+      title: '条形码', dataIndex: 'barcode', key: 'barcode', width: 150,
       render: (barcode: string) => barcode ? <Tag color="green">{barcode}</Tag> : '-'
     },
     {
@@ -170,7 +176,7 @@ export default function ProductManagement() {
         : <Tag color="default">停用</Tag>
     },
     {
-      title: '操作', key: 'action', width: 260,
+      title: '操作', key: 'action', width: 280, fixed: 'right' as const,
       render: (_: unknown, record: Product) => (
         <Space>
           <Button type="link" size="small" icon={<QrcodeOutlined />} onClick={() => handleShowCode(record)}>码</Button>
@@ -202,11 +208,12 @@ export default function ProductManagement() {
       }
     >
       <Table
-        columns={columns}
+        size="middle"
+        columns={scaleColumns(columns, isElderMode)}
         dataSource={products}
         rowKey="id"
         loading={loading}
-        scroll={{ x: 1200 }}
+        scroll={{ x: 1480 * tableScale(isElderMode) }}
         pagination={{
           current: page,
           total,

@@ -186,7 +186,10 @@ async def create_product(product: ProductCreate, db: Session = Depends(get_db), 
                                                    product.purchase_price, product.sale_price, product.unit or "台",
                                                    product.spec, product.remark, current_user.id,
                                                    barcode=product.barcode, qr_code=product.qr_code)
-        return ResponseModel(data={"id": result.id, "name": result.name, "qr_code": result.qr_code}, message="商品创建成功")
+        return ResponseModel(data={
+            "id": result.id, "name": result.name, "qr_code": result.qr_code,
+            "barcode_shared_with": inventory_service.get_barcode_sharers(db, result)
+        }, message="商品创建成功")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -263,7 +266,8 @@ async def update_product(product_id: int, product: ProductUpdate, db: Session = 
     try:
         update_data = {k: v for k, v in product.model_dump().items() if v is not None}
         result = inventory_service.update_product(db, product_id, current_user.id, **update_data)
-        return ResponseModel(message="商品更新成功")
+        return ResponseModel(data={"barcode_shared_with": inventory_service.get_barcode_sharers(db, result)},
+                             message="商品更新成功")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

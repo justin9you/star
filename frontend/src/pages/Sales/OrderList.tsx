@@ -8,6 +8,8 @@ import type { SalesOrder, SalesOrderItem } from '../../types/sales'
 import PaymentModal from './components/PaymentModal'
 import { MAX_LEN } from '../../constants/formLimits'
 import { buildReceiptHtml } from './receiptHtml'
+import { useElderModeStore } from '../../stores/elderModeStore'
+import { scaleColumns, tableScale } from '../../utils/elderTable'
 
 const PAYMENT_STATUS_MAP: Record<string, { color: string; text: string }> = {
   '未付款': { color: 'red', text: '未付款' },
@@ -22,6 +24,7 @@ const ORDER_STATUS_MAP: Record<string, { color: string; text: string }> = {
 
 export default function OrderList() {
   const { message, modal } = App.useApp()
+  const { isElderMode } = useElderModeStore()
   const [searchParams, setSearchParams] = useSearchParams()
   const [orders, setOrders] = useState<SalesOrder[]>([])
   const [total, setTotal] = useState(0)
@@ -85,7 +88,7 @@ export default function OrderList() {
         setDetailOpen(true)
       }
     } catch {
-      message.error('获取订单详情失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     }
   }
 
@@ -118,7 +121,7 @@ export default function OrderList() {
       message.success('已作废')
       loadOrders()
     } catch {
-      message.error('作废失败')
+      // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
     }
   }
 
@@ -176,32 +179,33 @@ export default function OrderList() {
   }
 
   const columns = [
-    { title: 'ID', dataIndex: 'id', key: 'id', width: 60 },
-    { title: '订单号', dataIndex: 'order_no', key: 'order_no', width: 160 },
-    { title: '客户', dataIndex: 'customer_name', key: 'customer_name', width: 90, ellipsis: true },
+    { title: '订单号', dataIndex: 'order_no', key: 'order_no', width: 140 },
+    { title: '客户', dataIndex: 'customer_name', key: 'customer_name', width: 85, ellipsis: true },
     {
-      title: '总金额', dataIndex: 'total_amount', key: 'total_amount', width: 100,
+      title: '总金额', dataIndex: 'total_amount', key: 'total_amount', width: 95,
       render: (v: number) => `¥${v.toFixed(2)}`
     },
     {
-      title: '优惠', dataIndex: 'discount_amount', key: 'discount_amount', width: 80,
+      title: '优惠', dataIndex: 'discount_amount', key: 'discount_amount', width: 85,
       render: (v: number) => v ? `¥${v.toFixed(2)}` : '-'
     },
     {
-      title: '国补', dataIndex: 'subsidy_amount', key: 'subsidy_amount', width: 80,
+      title: '国补', dataIndex: 'subsidy_amount', key: 'subsidy_amount', width: 85,
       render: (v: number) => v ? `¥${v.toFixed(2)}` : '-'
     },
     {
-      title: '旧机抵扣', dataIndex: 'trade_in_amount', key: 'trade_in_amount', width: 90,
+      title: '旧机抵扣', dataIndex: 'trade_in_amount', key: 'trade_in_amount', width: 85,
       render: (v?: number) => v ? `¥${v.toFixed(2)}` : '-'
     },
     {
-      title: '实收', dataIndex: 'final_amount', key: 'final_amount', width: 100,
+      title: '实收', dataIndex: 'final_amount', key: 'final_amount', width: 95,
       render: (v: number) => <strong>¥{v.toFixed(2)}</strong>
     },
     {
-      title: '付款状态', dataIndex: 'payment_status', key: 'payment_status', width: 120,
+      title: '付款状态', dataIndex: 'payment_status', key: 'payment_status', width: 130,
       render: (s: string, record: SalesOrder) => {
+        // 「状态」列在普通屏幕上要横向滚动才看得到，作废的单在这里就标明
+        if (record.status === '已作废') return <Tag>已作废</Tag>
         const m = PAYMENT_STATUS_MAP[s] || { color: 'default', text: s }
         const paid = record.paid_amount || 0
         if (s === '部分付款') {
@@ -221,8 +225,9 @@ export default function OrderList() {
       title: '创建时间', dataIndex: 'created_at', key: 'created_at', width: 170,
       render: (v: string) => <span style={{ whiteSpace: 'nowrap' }}>{v?.replace('T', ' ').slice(0, 19) || '-'}</span>
     },
+    { title: 'ID', dataIndex: 'id', key: 'id', width: 60 },
     {
-      title: '操作', key: 'action', width: 320, fixed: 'right' as const,
+      title: '操作', key: 'action', width: 260, fixed: 'right' as const,
       render: (_: unknown, record: SalesOrder) => (
         <Space size="small">
           <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => handleViewDetail(record.id)}>详情</Button>
@@ -282,11 +287,12 @@ export default function OrderList() {
       }
     >
       <Table
-        columns={columns}
+        size="middle"
+        columns={scaleColumns(columns, isElderMode)}
         dataSource={orders}
         rowKey="id"
         loading={loading}
-        scroll={{ x: 1490 }}
+        scroll={{ x: 1370 * tableScale(isElderMode) }}
         rowClassName={(record) => record.id === highlightId ? 'highlight-row' : ''}
         pagination={{
           current: page,

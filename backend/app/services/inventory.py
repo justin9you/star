@@ -421,6 +421,16 @@ def get_product_by_barcode(db: Session, barcode: str) -> Optional[Product]:
     return db.query(Product).filter(Product.barcode == barcode).first()
 
 
+def get_barcode_sharers(db: Session, product: Product) -> list[str]:
+    """和这个商品用同一条形码的其他商品名称，用于录入时提醒"""
+    if not product.barcode:
+        return []
+    others = db.query(Product.name).filter(
+        Product.barcode == product.barcode, Product.id != product.id
+    ).order_by(Product.id).all()
+    return [name for (name,) in others]
+
+
 def is_product_active(product: Product) -> bool:
     """是否上架；老数据 status 为 NULL 视为上架，与 get_products(only_active=True) 口径一致"""
     return product.status is not False
@@ -439,13 +449,19 @@ def get_sellable_stock(db: Session, product_id: int) -> int:
 
 
 def get_product_by_code(db: Session, code: str) -> Optional[dict]:
-    """根据二维码或条形码查询商品，返回商品信息和库存"""
-    product = db.query(Product).filter(
-        or_(Product.qr_code == code, Product.barcode == code)
-    ).first()
+    """根据二维码或条形码查询商品，返回商品信息和库存
 
-    if not product:
+    条形码允许重复（厂家同系列可能共用），优先返回在售的；
+    same_code_count > 1 时前端不能直接加这一个，要让用户选。
+    """
+    matches = db.query(Product).filter(
+        or_(Product.qr_code == code, Product.barcode == code)
+    ).order_by(Product.id).all()
+    if not matches:
         return None
+
+    candidates = [p for p in matches if is_product_active(p)] or matches
+    product = candidates[0]
 
     total_quantity = get_sellable_stock(db, product.id)
 
@@ -467,7 +483,8 @@ def get_product_by_code(db: Session, code: str) -> Optional[dict]:
         "barcode": product.barcode,
         "total_stock": total_quantity,
         "has_stock": total_quantity > 0,
-        "is_active": is_product_active(product)
+        "is_active": is_product_active(product),
+        "same_code_count": len(candidates)
     }
 
 

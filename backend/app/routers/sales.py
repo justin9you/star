@@ -270,7 +270,8 @@ async def print_order(order_id: int, db: Session = Depends(get_db)):
             "category": oa.category,
             "brand": oa.brand or "",
             "condition": oa.condition or "",
-            "recycle_price": float(oa.recycle_price)
+            "recycle_price": float(oa.recycle_price),
+            "remark": oa.remark or ""
         })
 
     return ResponseModel(data={

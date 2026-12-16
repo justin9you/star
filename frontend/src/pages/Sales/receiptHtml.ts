@@ -52,6 +52,7 @@ table.items, table.old { width: 100%; border-collapse: collapse; }
 .cn b { color: #1a1a1a; font-weight: 600; }
 .old th { text-align: left; padding: 7px 10px; border-bottom: 1px solid #1a1a1a; background: #f6f6f6; font-weight: 700; font-size: 12.5px; }
 .old td { padding: 7px 10px; border-bottom: 1px solid #eee; font-size: 12.5px; }
+.items thead th.r, .old th.r { text-align: right; }
 .remark { margin-top: 16px; font-size: 12.5px; color: #444; }
 .remark .k { color: #999; }
 .sign { margin-top: 40px; display: flex; gap: 56px; font-size: 13px; }

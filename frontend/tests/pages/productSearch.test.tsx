@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { message } from 'antd'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within, fireEvent } from '../utils'
+import { render, screen, waitFor, within, fireEvent, act } from '../utils'
 import userEvent from '@testing-library/user-event'
 import PurchaseOrder from '../../src/pages/Purchase/PurchaseOrder'
 import { ProductStep } from '../../src/pages/Sales/components/ProductStep'
@@ -45,6 +46,9 @@ const pressEnter = () => {
 }
 
 const after = <T,>(ms: number, value: T) => new Promise<T>(resolve => setTimeout(() => resolve(value), ms))
+
+// 提示挂在页面外层，不随组件卸载，要手动清掉，否则会认成本条测试的提示
+beforeEach(() => act(async () => { message.destroy() }))
 
 describe.each([
   ['销售开单', SalesHarness],
@@ -104,6 +108,32 @@ describe.each([
     }
     await after(200, null)
     expect(added()).toEqual({ 海尔冰箱: '1', 海尔洗衣机: '1' })
+  })
+
+  it('搜到多个商品时按回车，列表保持打开供选择', async () => {
+    api.getProducts.mockResolvedValue({ items: [FRIDGE, WASHER], total: 2 } as never)
+    render(<Page />)
+    await userEvent.type(input(), '海尔')
+    await screen.findAllByText(/海尔洗衣机/)
+    pressEnter()
+    expect(await screen.findByText('找到 2 个商品，请从列表中选择')).toBeInTheDocument()
+    await after(300, null)
+    expect(document.querySelector('.ant-select-dropdown')).not.toHaveClass('ant-select-dropdown-hidden')
+    await userEvent.click(document.querySelectorAll('.ant-select-item-option')[1])
+    expect(added()).toEqual({ 海尔洗衣机: '1' })
+    await waitFor(() => expect(document.querySelector('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')).toBeNull())
+  })
+
+  it('扫到几个商品共用的条形码时不自动加，列出来让用户选', async () => {
+    api.scanProduct.mockResolvedValue({ data: { ...FRIDGE, same_code_count: 2 } } as never)
+    api.getProducts.mockResolvedValue({ items: [FRIDGE, WASHER], total: 2 } as never)
+    render(<Page />)
+    fireEvent.change(input(), { target: { value: '690001' } })
+    pressEnter()
+    expect(await screen.findByText('找到 2 个商品，请从列表中选择')).toBeInTheDocument()
+    expect(added()).toEqual({})
+    await userEvent.click(document.querySelectorAll('.ant-select-item-option')[1])
+    expect(added()).toEqual({ 海尔洗衣机: '1' })
   })
 
   it('数量只能是整数', async () => {
