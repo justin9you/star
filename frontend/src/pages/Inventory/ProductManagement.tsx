@@ -260,9 +260,16 @@ export default function ProductManagement() {
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="purchase_price" label="进货价" rules={[{ required: true, message: '请输入进货价' }]}>
-                <InputNumber prefix="¥" min={0} precision={2} style={{ width: '100%' }} />
-              </Form.Item>
+              {isPrivacyMode && editingProduct ? (
+                // 不放输入框，保存时就不会提交进货价，原来的价格保持不变
+                <Form.Item label="进货价" extra="已隐藏，保存时不会改动。要查看或修改，请先关闭窗口，点右上角的「隐私」按钮">
+                  {editingProduct.purchase_price > 0 ? '***' : <Tag color="red">未填进价</Tag>}
+                </Form.Item>
+              ) : (
+                <Form.Item name="purchase_price" label="进货价" rules={[{ required: true, message: '请输入进货价' }]}>
+                  <InputNumber prefix="¥" min={0} precision={2} style={{ width: '100%' }} />
+                </Form.Item>
+              )}
             </Col>
             <Col span={12}>
               <Form.Item name="sale_price" label="销售价" rules={[{ required: true }]}>
