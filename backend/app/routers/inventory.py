@@ -111,7 +111,8 @@ async def get_category(category_id: int, db: Session = Depends(get_db)):
 @router.put("/categories/{category_id}", response_model=ResponseModel)
 async def update_category(category_id: int, category: CategoryUpdate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:
-        result = inventory_service.update_category(db, category_id, category.name, category.code, category.parent_id, category.sort, category.status, current_user.id)
+        parent_id = category.parent_id if "parent_id" in category.model_fields_set else inventory_service.UNCHANGED
+        inventory_service.update_category(db, category_id, category.name, category.code, parent_id, category.sort, category.status, current_user.id)
         return ResponseModel(message="类型更新成功")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -184,7 +185,7 @@ async def create_product(product: ProductCreate, db: Session = Depends(get_db), 
         result = inventory_service.create_product(db, product.name, product.brand_id, product.category_id,
                                                    product.purchase_price, product.sale_price, product.unit or "台",
                                                    product.spec, product.remark, current_user.id,
-                                                   barcode=product.barcode)
+                                                   barcode=product.barcode, qr_code=product.qr_code)
         return ResponseModel(data={"id": result.id, "name": result.name, "qr_code": result.qr_code}, message="商品创建成功")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

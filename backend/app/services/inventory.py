@@ -138,12 +138,32 @@ def get_category(db: Session, category_id: int) -> Optional[Category]:
     return db.query(Category).filter(Category.id == category_id).first()
 
 
+# 区分「没传父级」（不改）和「父级传了空」（改为顶级分类）
+UNCHANGED = object()
+
+
+def _check_category_parent(db: Session, category_id: int, parent_id: int) -> None:
+    """父级必须存在，且不能是自己或自己的下级，否则会形成循环、从分类树里消失"""
+    visited = set()
+    current = parent_id
+    while current is not None and current not in visited:
+        if current == category_id:
+            raise ValueError("父级类型不能是自己或自己的下级")
+        visited.add(current)
+        ancestor = get_category(db, current)
+        if not ancestor:
+            raise ValueError("父级类型不存在")
+        current = ancestor.parent_id
+
+
 def update_category(db: Session, category_id: int, name: Optional[str] = None, code: Optional[str] = None,
-                    parent_id: Optional[int] = None, sort: Optional[int] = None,
+                    parent_id: Optional[int] = UNCHANGED, sort: Optional[int] = None,
                     status: Optional[bool] = None, user_id: int = 1) -> Category:
     category = get_category(db, category_id)
     if not category:
         raise ValueError("类型不存在")
+    if parent_id is not UNCHANGED and parent_id is not None:
+        _check_category_parent(db, category_id, parent_id)
 
     if name is not None:
         category.name = name
@@ -152,7 +172,7 @@ def update_category(db: Session, category_id: int, name: Optional[str] = None, c
         if existing:
             raise ValueError(f"类型编码已存在: {code}")
         category.code = code
-    if parent_id is not None:
+    if parent_id is not UNCHANGED:
         category.parent_id = parent_id
     if sort is not None:
         category.sort = sort
@@ -222,12 +242,21 @@ def get_warehouse(db: Session, warehouse_id: int) -> Optional[Warehouse]:
     return db.query(Warehouse).filter(Warehouse.id == warehouse_id).first()
 
 
+OLD_WAREHOUSE_TYPE = "旧货专用仓"
+
+
 def get_or_create_old_warehouse(db: Session, user_id: int = 1) -> Warehouse:
     """取旧货专用仓，没有则新建；只 flush 不提交，由调用方统一提交"""
-    warehouse = db.query(Warehouse).filter(Warehouse.type == "旧货专用仓", Warehouse.status == True).first()
-    if not warehouse:
-        warehouse = create_warehouse(db, "旧货专用仓", type="旧货专用仓", user_id=user_id, commit=False)
-    return warehouse
+    warehouse = db.query(Warehouse).filter(Warehouse.type == OLD_WAREHOUSE_TYPE, Warehouse.status == True).first()
+    if warehouse:
+        return warehouse
+
+    same_name = db.query(Warehouse).filter(Warehouse.name == OLD_WAREHOUSE_TYPE).first()
+    if same_name and same_name.type == OLD_WAREHOUSE_TYPE:
+        raise ValueError("「旧货专用仓」已禁用，请先在仓库管理中启用，再开以旧换新的单")
+    if same_name:
+        raise ValueError(f"仓库「旧货专用仓」的类型是「{same_name.type}」，请先在仓库管理中把类型改为旧货专用仓")
+    return create_warehouse(db, OLD_WAREHOUSE_TYPE, type=OLD_WAREHOUSE_TYPE, user_id=user_id, commit=False)
 
 
 def update_warehouse(db: Session, warehouse_id: int, name: Optional[str] = None, type: Optional[str] = None,
@@ -309,10 +338,27 @@ def _product_has_history(db: Session, product_id: int) -> bool:
 
 # ==================== 商品管理 ====================
 
+def _clean_code(code: Optional[str]) -> Optional[str]:
+    """扫码枪录入的编码：去掉首尾空白，空内容视为没填"""
+    return (code or "").strip() or None
+
+
+def _resolve_qr_code(db: Session, product_id: int, qr_code: Optional[str]) -> str:
+    """没填二维码时用商品编号生成；二维码全局唯一，被别的商品占用时说明是哪一个"""
+    entered = _clean_code(qr_code)
+    code = entered or f"P{product_id:06d}"
+    owner = db.query(Product).filter(Product.qr_code == code, Product.id != product_id).first()
+    if not owner:
+        return code
+    if entered:
+        raise ValueError(f"二维码 {code} 已被商品「{owner.name}」使用")
+    raise ValueError(f"自动生成的二维码 {code} 已被商品「{owner.name}」使用，请手动填写二维码")
+
+
 def create_product(db: Session, name: str, brand_id: int, category_id: int,
                    purchase_price, sale_price, unit: str = "台",
                    spec: Optional[str] = None, remark: Optional[str] = None, user_id: int = 1,
-                   barcode: Optional[str] = None) -> Product:
+                   barcode: Optional[str] = None, qr_code: Optional[str] = None) -> Product:
     brand = get_brand(db, brand_id)
     if not brand:
         raise ValueError("品牌不存在")
@@ -323,18 +369,20 @@ def create_product(db: Session, name: str, brand_id: int, category_id: int,
     product = Product(
         name=name, brand_id=brand_id, category_id=category_id,
         spec=spec, purchase_price=purchase_price, sale_price=sale_price,
-        unit=unit, remark=remark, barcode=(barcode or "").strip() or None
+        unit=unit, remark=remark, barcode=_clean_code(barcode)
     )
     db.add(product)
+    db.flush()  # 先取得编号，自动生成二维码时要用
+    try:
+        product.qr_code = _resolve_qr_code(db, product.id, qr_code)
+    except ValueError:
+        db.rollback()
+        raise
+
+    log_operation(db, user_id, "创建商品", f"创建商品: {name}",
+                  after_data={"id": product.id, "name": name, "qr_code": product.qr_code}, commit=False)
     db.commit()
     db.refresh(product)
-
-    # 自动生成二维码
-    product.qr_code = f"P{product.id:06d}"
-    db.commit()
-    db.refresh(product)
-
-    log_operation(db, user_id, "创建商品", f"创建商品: {name}", after_data={"id": product.id, "name": name, "qr_code": product.qr_code})
     return product
 
 
@@ -428,10 +476,16 @@ def update_product(db: Session, product_id: int, user_id: int = 1, **kwargs) -> 
     if "category_id" in kwargs and kwargs["category_id"] is not None:
         if not get_category(db, kwargs["category_id"]):
             raise ValueError("类型不存在")
+    qr_code = kwargs.pop("qr_code", None)
+    new_qr_code = product.qr_code if qr_code is None else _resolve_qr_code(db, product_id, qr_code)
+    barcode = kwargs.pop("barcode", None)
 
     for key, value in kwargs.items():
         if value is not None and hasattr(product, key):
             setattr(product, key, value)
+    product.qr_code = new_qr_code
+    if barcode is not None:
+        product.barcode = _clean_code(barcode)
 
     product.updated_at = local_now()
     db.commit()

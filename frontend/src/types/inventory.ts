@@ -42,7 +42,8 @@ export interface CategoryCreate {
 export interface CategoryUpdate {
   name?: string;
   code?: string;
-  parent_id?: number;
+  /** null 表示改为顶级分类，不传表示不改 */
+  parent_id?: number | null;
   sort?: number;
   status?: boolean;
 }

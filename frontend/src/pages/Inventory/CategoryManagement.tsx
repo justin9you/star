@@ -65,7 +65,8 @@ export default function CategoryManagement() {
     try {
       const values = await form.validateFields()
       if (editingCategory) {
-        await inventoryApi.updateCategory(editingCategory.id, values)
+        // 清除后的值是 undefined，不会随请求发出；要传 null 后端才知道改为顶级分类
+        await inventoryApi.updateCategory(editingCategory.id, { ...values, parent_id: values.parent_id ?? null })
         message.success('更新成功')
       } else {
         await inventoryApi.createCategory(values as CategoryCreate)
@@ -148,7 +149,7 @@ export default function CategoryManagement() {
             <TreeSelect
               placeholder="无（顶级分类）"
               allowClear
-              treeData={buildTreeData(categories)}
+              treeData={buildTreeData(categories.filter(c => c.id !== editingCategory?.id))}
               treeDefaultExpandAll
             />
           </Form.Item>
