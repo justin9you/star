@@ -1,11 +1,23 @@
 import { useEffect, useState } from 'react'
 import { Card, Table, Button, Space, Select, DatePicker, Tag, Modal, Descriptions, message } from 'antd'
 import { purchaseApi } from '../../services/purchaseApi'
-import type { PurchaseOrder, PurchaseOrderItem } from '../../types/purchase'
+import { formatAmount, usePrivacyStore } from '../../stores/privacyStore'
+import type { PurchaseCancelResult, PurchaseOrder, PurchaseOrderItem } from '../../types/purchase'
 
 const { RangePicker } = DatePicker
 
+/** 说明作废后商品进价的变化；只列商品名，不显示价格，客户在场时也能弹 */
+function notifyCancelled(result?: PurchaseCancelResult) {
+  const restored = result?.price_restored ?? []
+  const unknown = result?.price_unknown ?? []
+  message.success(restored.length ? `进货单已作废，进价已恢复：${restored.join('、')}` : '进货单已作废')
+  if (unknown.length) {
+    message.warning(`${unknown.join('、')} 没有记录进货前的进价，请到商品管理里核对`, 6)
+  }
+}
+
 export default function PurchaseOrderList() {
+  const { isPrivacyMode } = usePrivacyStore()
   const [orders, setOrders] = useState<PurchaseOrder[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -56,14 +68,14 @@ export default function PurchaseOrderList() {
   const handleCancel = async (orderId: number) => {
     Modal.confirm({
       title: '确认作废',
-      content: '作废后库存将反向扣减，确定要作废该进货单吗？',
+      content: '作废后库存将反向扣减，商品进价恢复成进货前的，确定要作废该进货单吗？',
       okText: '确认作废',
       okType: 'danger',
       cancelText: '取消',
       onOk: async () => {
         try {
-          await purchaseApi.cancelOrder(orderId)
-          message.success('进货单已作废')
+          const res = await purchaseApi.cancelOrder(orderId)
+          notifyCancelled(res.data)
           loadOrders()
         } catch {
           // 接口错误由 api.ts 统一提示具体原因，表单错误显示在输入框下
@@ -91,7 +103,7 @@ export default function PurchaseOrderList() {
       render: (v: number) => v > 0 ? <Tag color="orange">{v}</Tag> : '-',
     },
     { title: '总金额', dataIndex: 'total_amount', key: 'total_amount', width: 100,
-      render: (v: number) => v ? `¥${Number(v).toFixed(2)}` : '-',
+      render: (v: number) => v ? formatAmount(Number(v), isPrivacyMode) : '-',
     },
     { title: '状态', dataIndex: 'status', key: 'status', width: 80,
       render: (v: string) => <Tag color={statusColor(v)}>{v}</Tag>,
@@ -121,11 +133,11 @@ export default function PurchaseOrderList() {
     { title: '数量', dataIndex: 'quantity', key: 'quantity', width: 60 },
     { title: '单价', dataIndex: 'unit_price', key: 'unit_price', width: 110,
       render: (v: number, record: PurchaseOrderItem) =>
-        record.is_gift ? <Tag color="orange">搭送</Tag> : `¥${Number(v).toFixed(2)}`,
+        record.is_gift ? <Tag color="orange">搭送</Tag> : formatAmount(Number(v), isPrivacyMode),
     },
     { title: '小计', dataIndex: 'subtotal', key: 'subtotal', width: 120,
       render: (v: number, record: PurchaseOrderItem) =>
-        record.is_gift ? '-' : `¥${Number(v).toFixed(2)}`,
+        record.is_gift ? '-' : formatAmount(Number(v), isPrivacyMode),
     },
     { title: '搭送', dataIndex: 'is_gift', key: 'is_gift', width: 60,
       render: (v: boolean) => v ? <Tag color="orange">是</Tag> : '否',
@@ -200,7 +212,7 @@ export default function PurchaseOrderList() {
               <Descriptions.Item label="搭送数量">
                 {currentOrder.gift_quantity > 0 ? <Tag color="orange">{currentOrder.gift_quantity}</Tag> : 0}
               </Descriptions.Item>
-              <Descriptions.Item label="总金额">¥{Number(currentOrder.total_amount).toFixed(2)}</Descriptions.Item>
+              <Descriptions.Item label="总金额">{formatAmount(Number(currentOrder.total_amount), isPrivacyMode)}</Descriptions.Item>
               {currentOrder.remark && (
                 <Descriptions.Item label="备注" span={3}>{currentOrder.remark}</Descriptions.Item>
               )}

@@ -1,6 +1,6 @@
 import { request } from './api'
 import type { ApiResponse, PaginatedResponse } from '../types/common'
-import type { PurchaseOrder, PurchaseOrderCreate } from '../types/purchase'
+import type { PurchaseCancelResult, PurchaseOrder, PurchaseOrderCreate } from '../types/purchase'
 
 export const purchaseApi = {
   getOrders: async (page = 1, pageSize = 20, filters?: {
@@ -22,7 +22,7 @@ export const purchaseApi = {
     return request.post('/purchase/orders', data)
   },
 
-  cancelOrder: async (id: number): Promise<ApiResponse> => {
+  cancelOrder: async (id: number): Promise<ApiResponse<PurchaseCancelResult>> => {
     return request.post(`/purchase/orders/${id}/cancel`)
   },
 }

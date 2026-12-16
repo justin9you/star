@@ -34,6 +34,13 @@ export interface PurchaseOrder {
   items: PurchaseOrderItem[];
 }
 
+/** 作废进货单后的进价恢复结果，值为商品名 */
+export interface PurchaseCancelResult {
+  price_restored: string[];
+  /** 升级前的旧单没有记录进货前的进价，需要人工核对 */
+  price_unknown: string[];
+}
+
 export interface PurchaseOrderCreate {
   warehouse_id: number;
   items: PurchaseOrderItemCreate[];

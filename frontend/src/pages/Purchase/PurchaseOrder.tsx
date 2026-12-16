@@ -5,7 +5,7 @@ import { DeleteOutlined, ScanOutlined, LoadingOutlined, SearchOutlined } from '@
 import { purchaseApi } from '../../services/purchaseApi'
 import { inventoryApi } from '../../services/inventoryApi'
 import { useProductSearch } from '../../hooks/useProductSearch'
-import { usePrivacyStore } from '../../stores/privacyStore'
+import { formatAmount, usePrivacyStore } from '../../stores/privacyStore'
 import type { Warehouse, Product } from '../../types/inventory'
 import type { PurchaseOrderItemCreate } from '../../types/purchase'
 import { MAX_LEN } from '../../constants/formLimits'
@@ -250,7 +250,7 @@ export default function PurchaseOrder() {
     label: (
       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
         <span>{p.name} {p.brand_name ? `| ${p.brand_name}` : ''}{isDisabled(p) && <Tag style={{ marginLeft: 8 }}>已停用</Tag>}</span>
-        <span style={{ color: '#666' }}>进价: ¥{p.purchase_price}</span>
+        {!isPrivacyMode && <span style={{ color: '#666' }}>进价: ¥{p.purchase_price}</span>}
       </div>
     ),
   }))
@@ -261,15 +261,18 @@ export default function PurchaseOrder() {
     { title: '单位', dataIndex: 'product_unit', key: 'product_unit', width: 60 },
     {
       title: '单价', dataIndex: 'unit_price', key: 'unit_price', width: 120,
-      render: (v: number, record: OrderItem) => (
-        record.is_gift
-          ? <Tag color="orange">搭送</Tag>
-          : <InputNumber
-              min={0} precision={2} size="small" style={{ width: 90 }}
-              value={v}
-              onChange={(val) => handleUnitPriceChange(record.product_id, val || 0)}
-            />
-      ),
+      render: (v: number, record: OrderItem) => {
+        if (record.is_gift) return <Tag color="orange">搭送</Tag>
+        // 客户在场时不显示进价，但没填的要看得出来，否则会按 0 元入库
+        if (isPrivacyMode) return v > 0 ? formatAmount(v, true) : <Tag color="red">未填进价</Tag>
+        return (
+          <InputNumber
+            min={0} precision={2} size="small" style={{ width: 90 }}
+            value={v}
+            onChange={(val) => handleUnitPriceChange(record.product_id, val || 0)}
+          />
+        )
+      },
     },
     {
       title: '数量', dataIndex: 'quantity', key: 'quantity', width: 100,
@@ -280,7 +283,7 @@ export default function PurchaseOrder() {
     },
     {
       title: '小计', dataIndex: 'subtotal', key: 'subtotal', width: 100,
-      render: (v: number, record: OrderItem) => record.is_gift ? '-' : `¥${v.toFixed(2)}`,
+      render: (v: number, record: OrderItem) => record.is_gift ? '-' : formatAmount(v, isPrivacyMode),
     },
     {
       title: '搭送', dataIndex: 'is_gift', key: 'is_gift', width: 60,
@@ -375,6 +378,11 @@ export default function PurchaseOrder() {
           </Table.Summary.Row>
         )}
       />
+
+      {isPrivacyMode && items.length > 0 && (
+        <Alert type="info" showIcon style={{ marginTop: 8 }}
+          message="进价已隐藏，会按已填的进价或商品现有进价入库。要查看或修改，请点右上角的「隐私」按钮" />
+      )}
 
       <Divider />
 
