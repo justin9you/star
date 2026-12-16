@@ -106,11 +106,11 @@ def create_purchase_order(db: Session, warehouse_id: int, items: list[dict],
             commit=False
         )
 
+    log_operation(db, user_id, "创建进货单", f"创建进货单: {order_no}",
+                  after_data={"order_no": order_no, "total": float(total_amount), "gift_count": gift_count},
+                  commit=False)
     db.commit()
     db.refresh(db_order)
-
-    log_operation(db, user_id, "创建进货单", f"创建进货单: {order_no}",
-                  after_data={"order_no": order_no, "total": float(total_amount), "gift_count": gift_count})
     return db_order
 
 
@@ -168,10 +168,9 @@ def cancel_purchase_order(db: Session, order_id: int, user_id: int = 1) -> Purch
 
     order.status = PurchaseOrderStatus.CANCELLED.value
     order.updated_at = local_now()
-    db.commit()
-    db.refresh(order)
-
     log_operation(db, user_id, "作废进货单", f"作废进货单: {order.order_no}",
                   before_data={"status": PurchaseOrderStatus.COMPLETED.value},
-                  after_data={"status": PurchaseOrderStatus.CANCELLED.value})
+                  after_data={"status": PurchaseOrderStatus.CANCELLED.value}, commit=False)
+    db.commit()
+    db.refresh(order)
     return order

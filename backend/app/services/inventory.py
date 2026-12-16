@@ -512,17 +512,14 @@ def stock_in(db: Session, product_id: int, warehouse_id: int, quantity: int,
     if purchase_price is not None and not is_gift:
         product.purchase_price = purchase_price
 
-    if commit:
-        db.commit()
-        db.refresh(inv)
-    else:
-        db.flush()
-
     log_operation(db, user_id, reason,
                   f"商品 {product.name} 入库 {quantity}{'(搭送)' if is_gift else ''} 到 {warehouse.name}",
                   before_data={"quantity": before_quantity, "gift_quantity": before_gift},
                   after_data={"quantity": inv.quantity, "gift_quantity": inv.gift_quantity, "warehouse": warehouse.name},
-                  commit=commit)
+                  commit=False)
+    if commit:
+        db.commit()
+        db.refresh(inv)
     return inv
 
 

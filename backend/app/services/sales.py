@@ -336,10 +336,11 @@ def cancel_order(db: Session, order_id: int, user_id: int = 1, default_warehouse
     order.cancelled_at = local_now()
     order.cancelled_by = user_id
     order.updated_at = local_now()
+    log_operation(db, user_id, "作废订单", f"作废订单: {order.order_no}，原因: {cancel_reason or '未填写'}",
+                  before_data={"status": OrderStatus.ACTIVE.value},
+                  after_data={"status": OrderStatus.CANCELLED.value, "cancel_reason": cancel_reason}, commit=False)
     db.commit()
     db.refresh(order)
-
-    log_operation(db, user_id, "作废订单", f"作废订单: {order.order_no}，原因: {cancel_reason or '未填写'}", before_data={"status": OrderStatus.ACTIVE.value}, after_data={"status": OrderStatus.CANCELLED.value, "cancel_reason": cancel_reason})
     return order
 
 
@@ -386,10 +387,10 @@ def add_payment(db: Session, order_id: int, payments: list[dict], user_id: int =
         order.payment_status = PaymentStatus.UNPAID.value
     order.updated_at = local_now()
 
+    # 日志与付款同一事务提交，避免钱已记上而接口报错，用户重复收款
+    log_operation(db, user_id, "添加付款", f"订单 {order.order_no} 添加付款 {total_new} 元", commit=False)
     db.commit()
     db.refresh(order)
-
-    log_operation(db, user_id, "添加付款", f"订单 {order.order_no} 添加付款 {total_new} 元")
     return order
 
 
