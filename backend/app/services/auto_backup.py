@@ -5,38 +5,15 @@
 """
 import asyncio
 import logging
-import os
-import sqlite3
 from datetime import date, timedelta
-from pathlib import Path
 from typing import Optional
 
 from app.config import settings
-from app.services.backup import auto_backup_date, auto_backup_filename, get_backup_dir, validate_backup_file
+from app.services.backup import auto_backup_date, auto_backup_filename, get_backup_dir, snapshot_database
 
 logger = logging.getLogger(__name__)
 
 CHECK_INTERVAL_SECONDS = 3600
-
-
-def _snapshot_database(target: Path) -> None:
-    """用 SQLite 在线备份生成一致的快照；先写临时文件，校验通过才改成正式文件名"""
-    source_uri = f"{Path(settings.DATABASE_PATH).resolve().as_uri()}?mode=ro"
-    tmp = target.with_name(target.name + ".tmp")
-    try:
-        source = sqlite3.connect(source_uri, uri=True)
-        try:
-            dest = sqlite3.connect(tmp)
-            try:
-                source.backup(dest)
-            finally:
-                dest.close()
-        finally:
-            source.close()
-        validate_backup_file(tmp)
-        os.replace(tmp, target)
-    finally:
-        tmp.unlink(missing_ok=True)
 
 
 def _cleanup_expired(today: date) -> None:
@@ -55,7 +32,7 @@ def run_daily_backup(today: Optional[date] = None) -> bool:
     target = get_backup_dir() / auto_backup_filename(today)
     if target.exists():
         return False
-    _snapshot_database(target)
+    snapshot_database(target)
     logger.info("每日自动备份完成: %s", target.name)
     _cleanup_expired(today)
     return True

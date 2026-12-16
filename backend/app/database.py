@@ -104,7 +104,7 @@ def _convert_legacy_utc_timestamps():
         backup_dir = Path(settings.BACKUP_DIR)
         backup_dir.mkdir(parents=True, exist_ok=True)
         backup_path = backup_dir / f"pre_tz_migration_{_dt.now().strftime('%Y%m%d_%H%M%S')}.db"
-        shutil.copy2(DATABASE_PATH, backup_path)
+        shutil.copyfile(DATABASE_PATH, backup_path)  # 不用 copy2：它保留旧的修改时间，备份时间会显示错
         print(f"时间转换前已备份数据库: {backup_path}")
 
     convert_utc_to_local(DATABASE_PATH)

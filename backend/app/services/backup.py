@@ -2,9 +2,11 @@ import os
 import re
 import shutil
 import sqlite3
+import time
+from contextlib import contextmanager
 from datetime import date, datetime
 from pathlib import Path
-from typing import Optional
+from typing import Iterator, Optional
 
 from app.config import settings
 
@@ -105,6 +107,65 @@ def save_uploaded_backup(filename: str, content: bytes) -> Path:
     return target
 
 
+BUSY_TIMEOUT_SECONDS = 5
+
+
+class DatabaseBusyError(ValueError):
+    """数据库一直被占用，暂时无法备份"""
+
+
+@contextmanager
+def _write_then_rename(target: Path) -> Iterator[Path]:
+    """先写临时文件，全部成功才改成正式文件名；失败不留残缺文件，也不覆盖同名的已有文件"""
+    tmp = target.with_name(target.name + ".tmp")
+    try:
+        yield tmp
+        os.replace(tmp, target)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _copy_database(source_path: Path, dest_path: Path) -> None:
+    """用 SQLite 在线备份复制数据库，只包含已提交的数据"""
+    deadline = time.monotonic() + BUSY_TIMEOUT_SECONDS
+
+    def give_up_if_busy(status: int, remaining: int, total: int) -> None:
+        # 数据库被锁时 backup() 会无限重试，必须自己设上限，否则整个服务卡住
+        if status in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED) and time.monotonic() > deadline:
+            raise DatabaseBusyError("数据库正在写入，请稍后再试")
+
+    source = sqlite3.connect(f"{source_path.resolve().as_uri()}?mode=ro", uri=True, timeout=0.1)
+    try:
+        dest = sqlite3.connect(dest_path)
+        try:
+            source.backup(dest, progress=give_up_if_busy)
+        finally:
+            dest.close()
+    finally:
+        source.close()
+
+
+def snapshot_database(target: Path) -> None:
+    """给当前数据库生成一份一致且校验过的快照"""
+    with _write_then_rename(target) as tmp:
+        try:
+            _copy_database(Path(settings.DATABASE_PATH), tmp)
+        except sqlite3.Error as e:
+            raise ValueError(f"备份失败: {e}") from e
+        validate_backup_file(tmp)
+
+
+def _save_before_restore(db_path: Path, target: Path) -> None:
+    """恢复前保存当前数据库；当前库已损坏时原样保存，不能因此挡住恢复"""
+    try:
+        snapshot_database(target)
+    except DatabaseBusyError:
+        raise
+    except ValueError:
+        with _write_then_rename(target) as tmp:
+            shutil.copyfile(db_path, tmp)
+
+
 def create_backup(filename: Optional[str] = None) -> dict:
     """创建数据库备份"""
     db_path = Path(settings.DATABASE_PATH)
@@ -116,7 +177,7 @@ def create_backup(filename: Optional[str] = None) -> dict:
         filename = f"yaxing_backup_{timestamp}.db"
 
     backup_path = resolve_backup_path(filename)
-    shutil.copy2(db_path, backup_path)
+    snapshot_database(backup_path)
 
     return {
         "filename": backup_path.name,
@@ -163,8 +224,7 @@ def restore_backup(filename: str) -> dict:
     # 先备份当前数据库
     if db_path.exists():
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        pre_restore_backup = backup_dir / f"pre_restore_{timestamp}.db"
-        shutil.copy2(db_path, pre_restore_backup)
+        _save_before_restore(db_path, backup_dir / f"pre_restore_{timestamp}.db")
 
     # 关键：释放所有数据库连接。否则正在运行的引擎连接池仍指向旧库（读到旧数据），
     # Windows 下文件还会被占用导致覆盖失败 —— 这正是“恢复没用”的根因。

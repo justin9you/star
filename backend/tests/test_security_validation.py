@@ -48,8 +48,9 @@ class TestBackupPathTraversal:
         assert resp.status_code == 400
         assert not target.exists()
 
-    def test_create_without_filename_still_works(self, client, auth_headers, backup_env):
-        _, backup_dir, _ = backup_env
+    def test_create_without_filename_still_works(self, client, auth_headers, backup_env, valid_backup_bytes):
+        _, backup_dir, db_path = backup_env
+        db_path.write_bytes(valid_backup_bytes)
         resp = client.post(f"{API}/backup/create", headers=auth_headers)
         assert resp.status_code == 200
         assert len(list(backup_dir.glob("*.db"))) == 1
