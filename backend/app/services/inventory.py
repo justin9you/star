@@ -426,6 +426,12 @@ def is_product_active(product: Product) -> bool:
     return product.status is not False
 
 
+def ensure_purchasable(product: Product) -> None:
+    """已停用的商品不能进货；作废订单退回库存不受限制，所以不放在 stock_in 里检查"""
+    if not is_product_active(product):
+        raise ValueError(f"商品 {product.name} 已停用，不能进货；如需进货，请先在商品管理里上架")
+
+
 def get_sellable_stock(db: Session, product_id: int) -> int:
     """可售库存：所有仓库的正常库存 + 搭送库存，扫码与开单共用同一口径"""
     records = db.query(Inventory).filter(Inventory.product_id == product_id).all()

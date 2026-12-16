@@ -46,6 +46,7 @@ def create_purchase_order(db: Session, warehouse_id: int, items: list[dict],
         product = inventory_service.get_product(db, item["product_id"])
         if not product:
             raise ValueError(f"商品不存在: {item['product_id']}")
+        inventory_service.ensure_purchasable(product)
 
         is_gift = item.get("is_gift", False)
         unit_price = Decimal("0") if is_gift else _resolve_unit_price(item.get("unit_price"), product)

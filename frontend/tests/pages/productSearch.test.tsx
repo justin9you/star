@@ -133,3 +133,32 @@ describe('进货单 - 默认入库仓库', () => {
     expect(await screen.findByTitle('主仓库')).toBeInTheDocument()
   })
 })
+
+describe('进货单 - 停用商品', () => {
+  beforeEach(() => {
+    Object.values(api).forEach(fn => fn.mockReset())
+    api.getWarehouses.mockResolvedValue({ items: [{ id: 1, name: '主仓', type: '主仓', status: true }], total: 1 } as never)
+    api.getProducts.mockResolvedValue({ items: [], total: 0 } as never)
+    api.scanProduct.mockRejectedValue(new Error('404'))
+  })
+
+  it('扫到停用商品时提醒，不加入进货单', async () => {
+    api.scanProduct.mockResolvedValue({ data: { ...FRIDGE, is_active: false } } as never)
+    render(<PurchaseOrder />)
+    await userEvent.type(input(), 'X1{Enter}')
+    expect(await screen.findByText(/海尔冰箱.*已停用，不能进货/)).toBeInTheDocument()
+    expect(added()).toEqual({})
+  })
+
+  it('搜索结果里标明已停用，选中时提醒，不加入进货单', async () => {
+    const disabled = { ...WASHER, is_active: undefined, status: false }
+    api.getProducts.mockResolvedValue({ items: [{ ...FRIDGE, status: true }, disabled], total: 2 } as never)
+    render(<PurchaseOrder />)
+    await userEvent.type(input(), '海尔')
+    const option = (await screen.findByText('已停用')).closest('.ant-select-item-option')!
+    expect(option).toHaveTextContent('海尔洗衣机')
+    await userEvent.click(option)
+    expect(await screen.findByText(/海尔洗衣机.*已停用，不能进货/)).toBeInTheDocument()
+    expect(added()).toEqual({})
+  })
+})

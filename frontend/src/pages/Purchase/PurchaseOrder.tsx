@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
-import { Card, Table, Button, Input, InputNumber, Space, Select, AutoComplete, Tag, Divider, message, Row, Col, Statistic } from 'antd'
+import { Alert, Card, Table, Button, Input, InputNumber, Space, Select, AutoComplete, Tag, Divider, message, Row, Col, Statistic } from 'antd'
 import type { RefSelectProps } from 'antd'
 import { DeleteOutlined, ScanOutlined, LoadingOutlined, SearchOutlined } from '@ant-design/icons'
 import { purchaseApi } from '../../services/purchaseApi'
@@ -23,6 +23,10 @@ interface OrderItem {
   is_gift: boolean
 }
 
+/** 扫码接口返回 is_active，商品列表接口返回 status；老数据没有值时视为上架 */
+type PurchasableProduct = Product & { is_active?: boolean }
+const isDisabled = (p: PurchasableProduct) => p.is_active === false || p.status === false
+
 export default function PurchaseOrder() {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([])
   const [selectedWarehouse, setSelectedWarehouse] = useState<number | null>(null)
@@ -36,6 +40,7 @@ export default function PurchaseOrder() {
   const [supplierPhone, setSupplierPhone] = useState('')
   const [remark, setRemark] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [disabledWarning, setDisabledWarning] = useState<string | null>(null)
   const inputRef = useRef<RefSelectProps>(null)
   const { isPrivacyMode } = usePrivacyStore()
 
@@ -68,15 +73,23 @@ export default function PurchaseOrder() {
     try {
       const res = await inventoryApi.scanProduct(code)
       if (res.data) {
-        const product = res.data as unknown as Product
-        addItem(product)
-        message.success(`已添加: ${product.name}`)
+        addProduct(res.data as unknown as PurchasableProduct)
         return true
       }
     } catch {
       // 扫码失败
     }
     return false
+  }
+
+  /** 停用的商品只提醒、不加入；提醒留在页面上，连续扫码时也不会错过 */
+  const addProduct = (product: PurchasableProduct) => {
+    if (isDisabled(product)) {
+      setDisabledWarning(`"${product.name}" 已停用，不能进货。如需进货，请先在商品管理里上架`)
+      return
+    }
+    addItem(product)
+    message.success(`已添加: ${product.name}`)
   }
 
   const addItem = (product: Product) => {
@@ -128,8 +141,7 @@ export default function PurchaseOrder() {
       // 只有一个，或名称完全一致时直接添加；否则留着下拉列表让用户自己选，避免加错
       const target = found.length === 1 ? found[0] : found.find(p => p.name.trim() === val)
       if (target) {
-        addItem(target)
-        message.success(`已添加: ${target.name}`)
+        addProduct(target)
         resetInput()
       } else {
         message.info(`找到 ${found.length} 个商品，请从列表中选择`)
@@ -143,8 +155,7 @@ export default function PurchaseOrder() {
     setTimeout(() => { justSelected.current = false }, 0)
     const product = products.find(p => p.id === productId)
     if (product) {
-      addItem(product)
-      message.success(`已添加: ${product.name}`)
+      addProduct(product)
     }
     resetInput()
     focusInput()
@@ -222,8 +233,9 @@ export default function PurchaseOrder() {
       setSupplierName('')
       setSupplierPhone('')
       setRemark('')
+      setDisabledWarning(null)
     } catch {
-      message.error('创建失败')
+      // 失败原因（如商品已停用）已由 api.ts 拦截器统一提示
     } finally {
       setSubmitting(false)
     }
@@ -233,7 +245,7 @@ export default function PurchaseOrder() {
     value: p.id,
     label: (
       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-        <span>{p.name} {p.brand_name ? `| ${p.brand_name}` : ''}</span>
+        <span>{p.name} {p.brand_name ? `| ${p.brand_name}` : ''}{isDisabled(p) && <Tag style={{ marginLeft: 8 }}>已停用</Tag>}</span>
         <span style={{ color: '#666' }}>进价: ¥{p.purchase_price}</span>
       </div>
     ),
@@ -336,6 +348,10 @@ export default function PurchaseOrder() {
         <div className="scan-hint" style={{ marginTop: 8 }}>
           支持扫码枪扫描，或输入商品名称搜索
         </div>
+        {disabledWarning && (
+          <Alert type="warning" showIcon closable message={disabledWarning}
+            onClose={() => setDisabledWarning(null)} style={{ marginTop: 8, maxWidth: 500 }} />
+        )}
       </div>
 
       <Table
@@ -384,6 +400,7 @@ export default function PurchaseOrder() {
               setSupplierName('')
               setSupplierPhone('')
               setRemark('')
+              setDisabledWarning(null)
             }}>
               清空
             </Button>

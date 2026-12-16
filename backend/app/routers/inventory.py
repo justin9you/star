@@ -295,6 +295,9 @@ async def list_inventory(
 @router.post("/inventory/stock-in", response_model=ResponseModel)
 async def stock_in(request: StockInRequest, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     try:
+        product = inventory_service.get_product(db, request.product_id)
+        if product:
+            inventory_service.ensure_purchasable(product)
         result = inventory_service.stock_in(db, request.product_id, request.warehouse_id, request.quantity, request.purchase_price, current_user.id)
         return ResponseModel(data={"quantity": result.quantity}, message="入库成功")
     except ValueError as e:
