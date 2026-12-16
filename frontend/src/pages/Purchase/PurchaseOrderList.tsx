@@ -39,11 +39,15 @@ export default function PurchaseOrderList() {
   }
 
   const handleViewDetail = async (orderId: number) => {
+    setCurrentOrder(null)
     setDetailLoading(true)
     setDetailOpen(true)
     try {
       const res = await purchaseApi.getOrder(orderId)
       setCurrentOrder(res.data as PurchaseOrder)
+    } catch {
+      // 失败原因已由 api 拦截器统一提示
+      setDetailOpen(false)
     } finally {
       setDetailLoading(false)
     }

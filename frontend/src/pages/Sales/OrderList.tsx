@@ -201,7 +201,7 @@ export default function OrderList() {
         const m = PAYMENT_STATUS_MAP[s] || { color: 'default', text: s }
         const paid = record.paid_amount || 0
         if (s === '部分付款') {
-          return <Tag color={m.color}>已付 ¥{paid.toFixed(0)}</Tag>
+          return <Tag color={m.color}>已付 ¥{paid.toFixed(2)}</Tag>
         }
         return <Tag color={m.color}>{m.text}</Tag>
       }

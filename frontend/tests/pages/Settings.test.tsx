@@ -19,6 +19,7 @@ vi.mock('../../src/stores/authStore', () => ({
 vi.mock('../../src/services/authApi', () => ({
   authApi: {
     changePassword: vi.fn(),
+    getCurrentUser: vi.fn().mockResolvedValue({ id: 1, username: 'boss', name: '老板', created_at: '2026-05-06T08:09:10' }),
   },
 }))
 
@@ -168,5 +169,13 @@ describe('Settings - 自动备份状态', () => {
     await openBackupTab([item('yaxing_backup_20261215_200000.db', '2026-12-15T20:00:00', false)])
 
     expect(await screen.findByText(/还没有自动备份/)).toBeTruthy()
+  })
+})
+
+describe('Settings - 账户信息', () => {
+  it('显示当前登录账号的用户名和创建时间', async () => {
+    render(<Settings />)
+    expect(await screen.findByText('boss')).toBeInTheDocument()
+    expect(screen.getByText('2026-05-06 08:09:10')).toBeInTheDocument()
   })
 })

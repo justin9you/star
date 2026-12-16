@@ -3,7 +3,7 @@ import { Card, Tabs, Descriptions, Button, Modal, Form, Input, message, Space, D
 import { KeyOutlined, DatabaseOutlined, DownloadOutlined, ReloadOutlined, DeleteOutlined, CloudUploadOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../stores/authStore'
-import { authApi } from '../services/authApi'
+import { authApi, type UserInfo } from '../services/authApi'
 import { backupApi, type BackupItem } from '../services/backupApi'
 
 const fmtTime = (v?: string) => v?.replace('T', ' ').slice(0, 19) || '-'
@@ -21,6 +21,7 @@ export default function Settings() {
   const [passwordForm] = Form.useForm()
   const { logout } = useAuthStore()
 
+  const [user, setUser] = useState<UserInfo | null>(null)
   const [backups, setBackups] = useState<BackupItem[]>([])
   const [backupLoading, setBackupLoading] = useState(false)
   const [creating, setCreating] = useState(false)
@@ -32,6 +33,8 @@ export default function Settings() {
 
   useEffect(() => {
     loadBackups()
+    // 失败时显示「-」，原因已由 api 拦截器统一提示
+    authApi.getCurrentUser().then(setUser).catch(() => setUser(null))
   }, [])
 
   const loadBackups = async () => {
@@ -178,8 +181,8 @@ export default function Settings() {
               children: (
                 <Card>
                   <Descriptions column={1} bordered size="small">
-                    <Descriptions.Item label="用户名">admin</Descriptions.Item>
-                    <Descriptions.Item label="创建时间">2026-04-24</Descriptions.Item>
+                    <Descriptions.Item label="用户名">{user?.username || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="创建时间">{fmtTime(user?.created_at)}</Descriptions.Item>
                   </Descriptions>
                   <Divider />
                   <Button type="primary" icon={<KeyOutlined />} onClick={() => setPasswordModalOpen(true)}>

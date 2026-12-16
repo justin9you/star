@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Card, Table, Button, Modal, Form, Input, Space, message, Popconfirm } from 'antd'
 import { PlusOutlined, EditOutlined, DeleteOutlined, PhoneOutlined } from '@ant-design/icons'
 import { salesApi } from '../../services/salesApi'
@@ -17,6 +17,8 @@ export default function CustomerManagement() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
   const [form] = Form.useForm()
+  // 上次自动填入的联系人，用来区分联系人是跟随姓名填的还是用户自己改的
+  const autoContact = useRef('')
 
   useEffect(() => {
     loadCustomers()
@@ -37,6 +39,7 @@ export default function CustomerManagement() {
     setEditingCustomer(null)
     form.resetFields()
     form.setFieldsValue({ region: DEFAULT_REGION })
+    autoContact.current = ''
     setModalOpen(true)
   }
 
@@ -68,8 +71,9 @@ export default function CustomerManagement() {
     // 仅新建模式下联动
     if (!editingCustomer && 'name' in changedValues && changedValues.name !== undefined) {
       const currentContact = form.getFieldValue('contact')
-      // 只有联系人为空或等于之前的客户姓名时才自动填充
-      if (!currentContact) {
+      // 联系人为空，或仍是上次自动填入的姓名时才跟随
+      if (!currentContact || currentContact === autoContact.current) {
+        autoContact.current = changedValues.name
         form.setFieldsValue({ contact: changedValues.name })
       }
     }

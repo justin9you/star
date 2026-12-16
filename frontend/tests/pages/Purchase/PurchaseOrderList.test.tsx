@@ -55,3 +55,26 @@ describe('PurchaseOrderList - 日期筛选', () => {
     await waitFor(() => expect(lastFilters()).toEqual({}))
   })
 })
+
+describe('PurchaseOrderList - 详情', () => {
+  const ORDER = { id: 1, order_no: 'JH-1', status: '已入库', total_quantity: 1, gift_quantity: 0, total_amount: 100, items: [] }
+
+  it('详情加载失败时关闭弹窗，不显示上一张单的内容', async () => {
+    const user = userEvent.setup()
+    getOrders.mockReset()
+    getOrders.mockResolvedValue({ items: [ORDER, { ...ORDER, id: 2, order_no: 'JH-2' }], total: 2 } as never)
+    const getOrder = vi.mocked(purchaseApi.getOrder)
+    getOrder.mockResolvedValueOnce({ data: ORDER } as never).mockRejectedValueOnce(new Error('网络错误'))
+    render(<PurchaseOrderList />)
+
+    const buttons = await screen.findAllByRole('button', { name: /详情/ })
+    await user.click(buttons[0])
+    expect(await screen.findByText('进货单 JH-1')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+
+    await user.click(buttons[1])
+    await waitFor(() => expect(getOrder).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByText('进货单 JH-1')).not.toBeInTheDocument())
+    await waitFor(() => expect(document.querySelector('.ant-modal-wrap')).not.toBeVisible())
+  })
+})
